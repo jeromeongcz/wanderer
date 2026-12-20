@@ -1,0 +1,14 @@
+import {makeProject,makeActor,blankScene,validateProject} from '../app/shared/domain.mjs';
+const actor=(x)=>makeActor('nico','Nico',x,false,'#d5a64e');
+const father=(x)=>makeActor('father','Tatay',x,true,'#6e9a8e');
+const act=(id,subject,kind,start,duration,targetX,dir='right')=>({id,subject,kind,start,duration,targetX,intensity:1,direction:dir});
+const cue=(id,text,start,duration,speaker='narrator')=>({id,text,start,duration,speaker,assetId:null,volume:1});
+const scene=(id,title,environment,effect,camera,actors,actions,cues)=>({...blankScene(id,title,10),environment,effect,camera,actors,actions,cues,music:{assetId:'builtin',volume:.5},approved:true});
+export const story=validateProject({...makeProject('A light for the way home'),language:'English',fps:30,approved:true,premise:'A child races home through the rain with a letter from school. A small act of kindness changes his evening.',script:'Original six-scene animation benchmark. Recorded voices can be attached later.',scenes:[
+scene('s1','After school','school','wind','pan',[actor(-2.8)],[act('a','nico','walk',.4,4.1,1.3),act('b','nico','nod',6,1.2)], [cue('a','School was over. Nico had one thing on his mind.',.2,4),cue('b','He wanted to show his father the letter.',4.5,4)]),
+scene('s2','The first rain','forest','rain','track',[actor(-2.9)],[act('a','nico','walk',0,3, -.1),act('b','nico','run',3.2,3.2,4.2),act('c','nico','fear',3.5,1.2)], [cue('a','Rain fell before he reached the village.',0,3.8),cue('b','So he ran toward home.',4,4)]),
+scene('s3','An empty doorstep','village','rain','static',[actor(-2.2)],[act('a','nico','walk',0,2,0),act('b','nico','sad',3,4),act('c','nico','shrug',6,1.4)], [cue('a','But the doorstep was empty.',.3,3),cue('b','“Tay? Where are you?”',4,2,'nico'),cue('c','There was no answer.',7.2,2)]),
+scene('s4','A warm room','room','flicker','zoom',[actor(-1.7),father(1.8)],[act('a','nico','walk',.2,1.7,-.5),act('b','father','wave',2,1.7),act('c','nico','smile',4,4),act('d','father','point',6,1.2)],[cue('a','Inside, a small light was still burning.',0,3.5),cue('b','“There you are, anak.”',3.8,2.4,'father'),cue('c','“I was waiting for you.”',6.6,2.5,'father')]),
+scene('s5','The letter','room','none','static',[actor(-1.1),father(1.2)],[act('a','nico','point',.6,1.8),act('b','father','nod',4,1.3),act('c','father','smile',4.5,4),act('d','nico','wave',7,1.1)],[cue('a','“Look, Tay. I did it!”',.7,2.5,'nico'),cue('b','His father smiled.',4,2),cue('c','“I am proud of you.”',6.8,2.5,'father')]),
+scene('s6','Home at last','village','fog','pan',[actor(-1.5),father(.9)],[act('a','nico','walk',.5,3,1.2),act('b','father','walk',.5,3,3.4),act('c','nico','smile',4,5)], [cue('a','Nico remembered that night for a long time.',.3,4.5),cue('b','Not for the rain, but for the light that waited for him.',5,4.5)])
+]});

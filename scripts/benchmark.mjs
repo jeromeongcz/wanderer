@@ -1,0 +1,12 @@
+import {fork} from 'node:child_process';
+import {resolve} from 'node:path';
+import {sampleProject,framesFor,durationOf} from '../app/shared/domain.mjs';
+import {story} from '../benchmarks/story.mjs';
+const full=process.argv.includes('--story'),args=process.argv.slice(2).filter(x=>x!=='--story');
+const project=full?story:sampleProject(),output=resolve(args[0]||'wanderer-benchmark.mp4');
+const start=Date.now(),child=fork(new URL('../app/server/render-worker.mjs',import.meta.url),[],{stdio:['ignore','inherit','inherit','ipc']});
+let last=0,result;
+child.on('message',m=>{if(m.error)console.error(m.error);else if(m.result){result=m.result;console.log(JSON.stringify({...result,wallSeconds:(Date.now()-start)/1000,output},null,2))}else if(Date.now()-last>4000){last=Date.now();console.log(m.stage,m.done??'',m.total??'')}});
+child.once('exit',code=>{process.exitCode=code||!result?1:0});process.on('SIGINT',()=>child.kill('SIGTERM'));
+console.log(project.title,durationOf(project)+'s',framesFor(project)+' frames');
+child.send({project,media:[],output,concurrency:Math.min(4,Math.max(1,Number(process.env.WANDERER_RENDER_CONCURRENCY)||2)),gl:process.env.WANDERER_GL||'swangle'});
