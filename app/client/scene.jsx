@@ -1,4 +1,4 @@
-import React,{useMemo,useState,useRef} from 'react';
+import React,{useMemo,useState,useId} from 'react';
 import {Player} from '@remotion/player';
 import {artStyleInfo} from '../shared/art-styles.mjs';
 import {Film} from '../../remotion/film.jsx';
@@ -27,22 +27,57 @@ function ActionCard({action,scene,update,remove}){
  {['wave','point','turn'].includes(action.kind)&&<SelectField label="Direction" value={action.direction??'right'} onChange={v=>update({direction:v})} options={['left','right']}/>}
  </div></div>
 }
+function SpeechCueCard({cue:c,scene,assets,expanded,onToggle,onUpdate,onRemove,uploading,onUpload}){
+ const detailId=useId(),speaker=scene.actors.find(a=>a.id===c.speaker)?.name||'Narrator',recording=assets.find(a=>a.id===c.assetId);
+ const importing=uploading?.sceneId===scene.id&&uploading.target===c.id;
+ const status=importing?'Importing…':recording?'Recording attached':c.assetId?'Missing recording':'Caption only';
+ return <div className={'speech-cue'+(expanded?' expanded':'')}>
+ <button type="button" className="speech-cue-toggle" aria-expanded={expanded} aria-controls={detailId} onClick={onToggle}>
+  <span className="speech-cue-icon"><Icon name="audio" size={17}/></span>
+  <span className="speech-cue-heading">
+   <span className="speech-cue-name"><strong>{speaker}</strong><span className={'tag '+(recording?'good':'')}>{status}</span></span>
+   <span className="speech-cue-timing">{c.start.toFixed(2)} – {(c.start+c.duration).toFixed(2)}s · {c.duration.toFixed(2)}s</span>
+   <span className="speech-cue-text">{c.text.trim()||'No dialogue entered'}</span>
+  </span>
+  <span className="speech-cue-chevron"><Icon name="chevron" size={18}/></span>
+ </button>
+ <div id={detailId} className="speech-cue-details" hidden={!expanded}>{expanded&&<>
+  <Field label="Exact dialogue / narration"><textarea value={c.text} rows={3} onChange={e=>onUpdate({text:e.target.value})}/></Field>
+  <div className="form-grid">
+   <SelectField label="Speaker" value={c.speaker} onChange={v=>onUpdate({speaker:v})} options={[{value:'narrator',label:'Narrator'},...scene.actors.map(a=>({value:a.id,label:a.name}))]}/>
+   <NumberField label="Start (s)" value={c.start} onChange={v=>onUpdate({start:v})} max={scene.duration}/>
+   <NumberField label="Duration (s)" value={c.duration} onChange={v=>onUpdate({duration:v})} min={.05} max={scene.duration}/>
+   <NumberField label="Gain" value={c.volume} onChange={v=>onUpdate({volume:v})} max={2}/>
+  </div>
+  <SelectField label="Recording" value={c.assetId||''} onChange={v=>onUpdate({assetId:v||null,envelope:assets.find(a=>a.id===v)?.envelope??[]})} options={[{value:'',label:'Caption / visual rehearsal only'},...assets.map(a=>({value:a.id,label:a.name+' · '+a.duration.toFixed(1)+'s'}))]}/>
+  {recording&&<small className="speech-recording-name">{recording.name} · {recording.duration.toFixed(2)}s recording</small>}
+  {c.assetId&&!recording&&<p className="error">Recording is missing. Select or upload another recording.</p>}
+  <label className="file-btn">⤒ {importing?'Importing…':'Upload recording'}<input type="file" accept=".wav,.mp3,.m4a,.flac,.ogg" disabled={uploading!==null} onChange={e=>onUpload(e.target.files?.[0])}/></label>
+  {recording&&<audio controls preload="metadata" src={recording.url}/>}
+  <div className="speech-cue-actions"><button type="button" className="danger ghost small" onClick={onRemove}>Remove cue</button></div>
+ </>}</div>
+ </div>;
+}
 export function AudioEditor({scene,change,assets,onRefresh,report}){
- const [uploading,setUploading]=useState(null);
+ const [uploading,setUploading]=useState(null),[expandedByScene,setExpandedByScene]=useState(()=>new Map());
+ const expanded=expandedByScene.get(scene.id)||new Set();
+ const setExpanded=fn=>setExpandedByScene(previous=>{const next=new Map(previous);next.set(scene.id,fn(previous.get(scene.id)||new Set()));return next});
+ const toggle=id=>setExpanded(ids=>{const next=new Set(ids);if(next.has(id))next.delete(id);else next.add(id);return next});
  const update=(id,fields)=>change(s=>({cues:s.cues.map(c=>c.id===id?{...c,...fields}:c)}));
- async function upload(file,id){if(!file)return;const expected=structuredClone(id==='music'?scene.music:scene.cues.find(c=>c.id===id));setUploading(id);try{const a=await importAudio(file);const applied=change(s=>attachRecording(s,id,expected,a));await onRefresh();report(applied?'Audio imported. Check its duration before approval.':'Audio imported to the library; its original target changed. Attach it manually.')}catch(e){report(e.message,true)}finally{setUploading(null)}}
- return <div className="section-stack"><div className="line"><h3>Speech cues</h3><button className="small" onClick={()=>change({cues:[...scene.cues,{id:uid(),speaker:'narrator',text:'New narration',start:0,duration:Math.min(3,scene.duration),assetId:null,volume:1}]})}>+ Add cue</button></div>
- {scene.cues.map(c=><div className="subcard" key={c.id}><div className="line"><strong>{scene.actors.find(a=>a.id===c.speaker)?.name||'Narrator'}</strong><button className="danger ghost small" onClick={()=>change({cues:scene.cues.filter(x=>x.id!==c.id)})}>Remove</button></div>
- <Field label="Exact dialogue / narration"><textarea value={c.text} rows={2} onChange={e=>update(c.id,{text:e.target.value})}/></Field><div className="form-grid">
- <SelectField label="Speaker" value={c.speaker} onChange={v=>update(c.id,{speaker:v})} options={[{value:'narrator',label:'Narrator'},...scene.actors.map(a=>({value:a.id,label:a.name}))]}/>
- <NumberField label="Start (s)" value={c.start} onChange={v=>update(c.id,{start:v})} max={scene.duration}/><NumberField label="Duration (s)" value={c.duration} onChange={v=>update(c.id,{duration:v})} min={.05} max={scene.duration}/><NumberField label="Gain" value={c.volume} onChange={v=>update(c.id,{volume:v})} max={2}/></div>
- <SelectField label="Recording" value={c.assetId||''} onChange={v=>update(c.id,{assetId:v||null,envelope:assets.find(a=>a.id===v)?.envelope??[]})} options={[{value:'',label:'Caption / visual rehearsal only'},...assets.map(a=>({value:a.id,label:a.name+' · '+a.duration.toFixed(1)+'s'}))]}/>
- <label className="file-btn">⤒ {uploading===c.id?'Importing…':'Upload recording'}<input type="file" accept=".wav,.mp3,.m4a,.flac,.ogg" disabled={uploading!==null} onChange={e=>upload(e.target.files?.[0],c.id)}/></label>
- {c.assetId&&assets.find(a=>a.id===c.assetId)&&<audio controls src={assets.find(a=>a.id===c.assetId).url}/>}
- </div>)}
+ function addCue(){const id=uid();change(s=>({cues:[...s.cues,{id,speaker:'narrator',text:'New narration',start:0,duration:Math.min(3,s.duration),assetId:null,volume:1}]}));setExpanded(ids=>new Set([...ids,id]))}
+ function removeCue(id){change(s=>({cues:s.cues.filter(c=>c.id!==id)}));setExpanded(ids=>{const next=new Set(ids);next.delete(id);return next})}
+ async function upload(file,id){if(!file)return;const expected=structuredClone(id==='music'?scene.music:scene.cues.find(c=>c.id===id));setUploading({sceneId:scene.id,target:id});try{const a=await importAudio(file);const applied=change(s=>attachRecording(s,id,expected,a));await onRefresh();report(applied?'Audio imported. Check its duration before approval.':'Audio imported to the library; its original target changed. Attach it manually.')}catch(e){report(e.message,true)}finally{setUploading(null)}}
+ const visibleExpanded=scene.cues.filter(c=>expanded.has(c.id)).length,attached=scene.cues.filter(c=>assets.some(a=>a.id===c.assetId)).length;
+ return <div className="section-stack"><div className="speech-cue-header"><div className="line wrap"><h3>Speech cues</h3><button type="button" className="small" onClick={addCue}>+ Add cue</button></div>
+ <small>{scene.cues.length} {scene.cues.length===1?'cue':'cues'} · {attached} recordings attached</small>
+ {scene.cues.length>0&&<div className="speech-cue-bulk"><button type="button" className="small ghost" disabled={visibleExpanded===scene.cues.length} onClick={()=>setExpanded(()=>new Set(scene.cues.map(c=>c.id)))}>Expand all</button><button type="button" className="small ghost" disabled={visibleExpanded===0} onClick={()=>setExpanded(()=>new Set())}>Collapse all</button></div>}
+ </div>
+ {!scene.cues.length&&<p className="empty">No speech cues yet. Add a narration or dialogue cue.</p>}
+ <div className="speech-cue-list">{scene.cues.map(c=><SpeechCueCard key={c.id} cue={c} scene={scene} assets={assets} expanded={expanded.has(c.id)} onToggle={()=>toggle(c.id)} onUpdate={fields=>update(c.id,fields)} onRemove={()=>removeCue(c.id)} uploading={uploading} onUpload={file=>upload(file,c.id)}/>)}</div>
  <div className="subcard"><h3>Music & ambience</h3><SelectField label="Track" value={scene.music?.assetId||''} onChange={v=>change({music:v?{assetId:v,volume:.45}:null})} options={[{value:'',label:'No music'},{value:'builtin',label:'Original rainy home sound bed'},...assets.map(a=>({value:a.id,label:a.name}))]}/>{scene.music&&<NumberField label="Volume" value={scene.music.volume} onChange={v=>change({music:{...scene.music,volume:v}})} max={1}/>}<label className="file-btn">⤒ Upload music / ambience<input type="file" accept=".wav,.mp3,.m4a,.flac,.ogg" disabled={uploading!==null} onChange={e=>upload(e.target.files?.[0],'music')}/></label><small>Recorded speech drives an amplitude-based mouth animation. Caption word timings are estimated.</small></div>
  </div>
 }
+
 function Timeline({scene}){const rows=scene.actors.map(a=>({id:a.id,name:a.name,clips:scene.actions.filter(x=>x.subject===a.id).map(x=>({...x,label:x.kind,color:['walk','run'].includes(x.kind)?'motion':'gesture'}))}));rows.push({id:'speech',name:'Speech',clips:scene.cues.map(x=>({...x,label:x.text,color:'speech'}))},{id:'effect',name:'Effects',clips:scene.effect==='none'?[]:[{id:'wx',start:0,duration:scene.duration,label:scene.effect,color:'effect'}]});return <div className="timeline"><div className="line"><h3>Action timeline</h3><small>{scene.duration.toFixed(2)} seconds</small></div><div className="ruler">{Array.from({length:6},(_,i)=><span key={i}>{(scene.duration*i/5).toFixed(1)}s</span>)}</div>{rows.map(row=><div className="track" key={row.id}><b>{row.name}</b><div className="rail">{row.clips.map((c,i)=><span key={c.id} className={'clip '+c.color} title={c.label} style={{left:Math.max(0,100*c.start/scene.duration)+'%',width:Math.max(1,Math.min(100-100*c.start/scene.duration,100*c.duration/scene.duration))+'%',top:3+(i%2)*15}}>{c.label}</span>)}</div></div>)}</div>}
 export function SceneEditor({project,change,assets,onRefresh,report,sceneId,setSceneId,onlyAudio=false,approve,busy,templates=[]}){
  const [tab,setTab]=useState('motion');const scene=project.scenes.find(s=>s.id===sceneId)||project.scenes[0];

@@ -26,3 +26,31 @@
 .art-style-copy strong{line-height:1.25;font-size:13px}
 .art-style-copy small{line-height:1.35}
 @media(max-width:600px){.art-style-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.art-style-copy strong{font-size:12px}.art-style-copy small{font-size:11px}}
+
+/* Speech cue accordions: only editing state is local; cue data remains in the project. */
+.speech-cue-header{display:grid;gap:7px;min-width:0}
+.speech-cue-header h3{margin:0}
+.speech-cue-bulk{display:flex;flex-wrap:wrap;gap:6px}
+.speech-cue-bulk button{flex:1 1 auto}
+.speech-cue-list{display:grid;gap:9px;min-width:0}
+.speech-cue-list:empty{display:none}
+.speech-cue{min-width:0;background:var(--panel2);border:1px solid var(--border);border-radius:11px}
+.speech-cue.expanded{border-color:color-mix(in srgb,var(--accent) 55%,var(--border))}
+.speech-cue-toggle{display:grid;grid-template-columns:28px minmax(0,1fr) 20px;align-items:start;gap:8px;width:100%;min-width:0;background:none;border:0;border-radius:10px;padding:11px 9px;text-align:left;font-weight:400;justify-content:stretch}
+.speech-cue-icon{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 11%,transparent);color:var(--accent)}
+.speech-cue-heading{min-width:0;display:grid;gap:5px}
+.speech-cue-name{display:flex;align-items:center;flex-wrap:wrap;gap:5px 7px}
+.speech-cue-name strong{overflow-wrap:anywhere;line-height:1.2;font-size:14px}
+.speech-cue-name .tag{max-width:100%;font-size:10px;white-space:normal;overflow-wrap:anywhere}
+.speech-cue-timing{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.speech-cue-text{font-size:12px;line-height:1.35;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.speech-cue-chevron{color:var(--muted);display:grid;place-items:center;padding-top:4px;transition:transform .15s}
+.speech-cue-toggle[aria-expanded=true] .speech-cue-chevron{transform:rotate(180deg)}
+.speech-cue-toggle[aria-expanded=true] .speech-cue-text{display:none}
+.speech-cue-details{display:grid;gap:10px;min-width:0;padding:11px 10px;border-top:1px solid var(--border)}
+.speech-cue-details[hidden]{display:none}
+.speech-cue-details audio,.speech-cue-details select,.speech-cue-details textarea,.speech-cue-details input{width:100%;min-width:0;max-width:100%}
+.speech-cue-details .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.speech-recording-name{overflow-wrap:anywhere}
+.speech-cue-actions{display:flex;justify-content:flex-end}
+@media(prefers-reduced-motion:reduce){.speech-cue-chevron{transition:none}}
