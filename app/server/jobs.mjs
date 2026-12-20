@@ -1,3 +1,4 @@
+import {artStyleOf} from '../shared/art-styles.mjs';
 import {fork} from 'node:child_process';
 import {join} from 'node:path';
 import {rm} from 'node:fs/promises';
@@ -30,7 +31,7 @@ export function createJobs({store,dir,providers=createProviders(),renderWorker,c
    let result=null,err=null,abortTimer,killTimer,settled=false;
    const finish=async(code)=>{if(settled)return;settled=true;clearTimeout(abortTimer);clearTimeout(killTimer);signal.removeEventListener('abort',abort);await rm(workDir,{recursive:true,force:true}).catch(()=>{});
     if(signal.aborted||!result||code||err){await rm(output,{force:true}).catch(()=>{});await rm(output+'.partial.mp4',{force:true}).catch(()=>{});rej(err||Error(signal.aborted?'Render cancelled':'Renderer exited without a valid output'))}
-    else res({...result,file:id+'.mp4',id,projectId:payload.projectId,revision:payload.revision,sceneId:payload.sceneId??null,draft:payload.draft===true,created:Date.now()});
+    else res({...result,file:id+'.mp4',id,projectId:payload.projectId,revision:payload.revision,artStyle:artStyleOf(payload.project),sceneId:payload.sceneId??null,draft:payload.draft===true,created:Date.now()});
    };
    const abort=()=>{try{child.send({cancel:true},()=>{})}catch{}abortTimer=setTimeout(()=>child.kill('SIGTERM'),8000);killTimer=setTimeout(()=>child.kill('SIGKILL'),15000)};
    signal.addEventListener('abort',abort,{once:true});

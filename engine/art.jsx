@@ -2,7 +2,7 @@ import React,{useMemo,useLayoutEffect} from 'react';
 import * as THREE from 'three';
 import {useThree} from '@react-three/fiber';
 import {ThreeCanvas} from '@remotion/three';
-import {kneeFor,mix} from './motion.mjs';
+import {rigPose} from './rig.mjs';
 const C={ink:'#453630',skin:'#ebbb91',boy:'#d5a64e',pants:'#485865',father:'#6e9a8e',shoe:'#483c37'};
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 const mod=(n,m)=>((n%m)+m)%m;
@@ -39,33 +39,8 @@ function Head({x,y,z,t,old=false,talking=false,face=1,nod=0,blink=0,turn=0,emoti
  </group>
 }
 function Shoe({x,y,z,angle=0,face=1}){return <group position={[x,y-.085,z]} rotation={[0,0,angle]}><Oval x={face*.10} rx={.275} ry={.115} c={C.ink} z={0}/><Oval x={face*.10} y={.012} rx={.238} ry={.083} c="#5d5148" z={.007}/><Rect x={face*.09} y={-.061} w={.38} h={.045} c="#9d8a77" z={.013}/></group>}
-function armPose(shoulder,upperAngle,lowerAngle,len=.55){const elbow=[shoulder[0]+Math.sin(upperAngle)*len,shoulder[1]-Math.cos(upperAngle)*len];const hand=[elbow[0]+Math.sin(lowerAngle)*.49,elbow[1]-Math.cos(lowerAngle)*.49];return {shoulder,elbow,hand}}
 export function StickPerson({poseState,z=.8}){
- const {actor,t,x,face,feet,stride,gait,running,gesture,directions={},blink,sitting}=poseState;
- const {old,scale}=actor, p1=feet[0],p2=feet[1],wave=gesture.wave,point=gesture.point,shrug=gesture.shrug,talk=gesture.talk,nod=gesture.nod*.085*Math.sin(t*7)+talk*.042*Math.sin(t*6);
- const breathing=.013*Math.sin(t*3.0+(old?1.8:0));
- const desiredHip=1.55-.075*stride+.045*stride*(1-Math.cos(gait*2))+breathing+(running?.09*stride*Math.max(0,Math.sin(gait*2)):0)-sitting*.55;
- const hipSpread=mix(.17,.075,stride);
- const reach=(p,hx)=>p.y+Math.sqrt(Math.max(.25,1.40**2-(p.x-hx)**2))-.016;
- const limit=Math.min(reach(p1,-hipSpread),reach(p2,hipSpread));
- const hipY=Math.min(desiredHip,limit),bob=hipY-1.55;
- const shirt=actor.color,tone=old?'#547c71':'#857053';
- // Arms counter-swing against the opposite leg; elbow trails the shoulder.
- const counter=Math.cos(gait)*(running?1.05:.69)*stride*face;
- const bodyS=-.095*stride*face-.11*(running?stride*face:0)+.016*Math.sin(gait)*stride+.009*Math.sin(t*2.6);
- const torsoX=.055*stride*face;
- const pose=(x,y)=>[torsoX+x*Math.cos(bodyS)-(y-1.55)*Math.sin(bodyS),hipY+x*Math.sin(bodyS)+(y-1.55)*Math.cos(bodyS)];
- const Lsh=pose(mix(-.46,-.24,stride),2.30),Rsh=pose(mix(.46,.29,stride),2.30);
- const idleL=-.14+.022*Math.sin(t*2.4),idleR=.14+.025*Math.sin(t*2.2+.8);
- const normalL=mix(idleL,counter-.05,stride),normalR=mix(idleR,-counter+.05,stride);
- const wag=.23*Math.sin(t*9.5)+.055*Math.sin(t*19);
- const waveDir=directions.wave??(face<0?-1:1),pointDir=directions.point??(face<0?-1:1);const leftW=Math.max(waveDir<0?wave:0,pointDir<0?point:0),rightW=Math.max(waveDir>0?wave:0,pointDir>0?point:0);
- const left=armPose(Lsh,mix(normalL,-2.05+point*.40-shrug*.1,leftW),mix(normalL+mix(-.12,.24,stride)-shrug*.8,-2.88+wag*wave+point*1.1,leftW));
- const right=armPose(Rsh,mix(normalR,2.05-point*.40+shrug*.1,rightW),mix(normalR+mix(.12,.30,stride)+shrug*.8,2.88+wag*wave-point*1.1,rightW));
- const hipL=[-hipSpread,hipY],hipR=[hipSpread,hipY],ankL=[p1.x,p1.y],ankR=[p2.x,p2.y];
- const kneeL=kneeFor(hipL,ankL,.72,.69,1),kneeR=kneeFor(hipR,ankR,.72,.69,1);
- const head=pose(0,3.35);
-
+ const {actor,t,x,face,feet,stride,gait,running,gesture,directions,blink,sitting,old,scale,p1,p2,wave,point,shrug,talk,nod,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,head,bodyS,torsoX,hipY,waveDir,wag,shirt,tone}=rigPose(poseState);
  return <group position={[x,0,z]} scale={scale}>
  <Oval x={0} y={.04} rx={.74} ry={.13} c="#4b524f" opacity={.28} z={-.015}/>
  <Limb a={hipL} b={kneeL} c={ankL} w={.19} fill={old?'#465653':'#637484'} z={.02}/><Shoe x={ankL[0]} y={ankL[1]} angle={p1.rotation} z={.043} face={face}/>
@@ -115,4 +90,4 @@ export function Village(){return <>
  {[-3.8,3.75].map((x,i)=><group key={i} position={[x,.77,-.2]}><Poly points={[[-.29,0],[.29,0],[.21,-.40],[-.20,-.40]]} c="#a26950"/><Oval x={-.15} y={.33} rx={.13} ry={.36} c="#4f7863" angle={.5}/><Oval x={.13} y={.34} rx={.13} ry={.38} c="#608a6f" angle={-.5}/><Oval x={0} y={.42} rx={.11} ry={.40} c="#63896e"/></group>)}
  </>}
 
-export {Oval,Rect,Poly,Tree,House,Capsule};
+export {Oval,Rect,Poly,Path,Tree,House,Capsule};

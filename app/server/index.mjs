@@ -155,7 +155,7 @@ const server=http.createServer(async(req,res)=>{
   const file=basename(path);
   if(/^\/media\/[\w-]+\.(?:mp3|wav|m4a|ogg|flac)$/.test(path)){if(!store.assets().some(a=>a.file===file))throw fault(404,'Asset not found');return await serveFile(req,res,join(dir,'media',file),MIME[extname(file)]);}
   if(/^\/exports\/[\w-]+\.mp4$/.test(path)){if(!store.exportFile(file))throw fault(404,'Export not found');return await serveFile(req,res,join(dir,'exports',file),'video/mp4');}
-  if(path==='/stick/cover.jpg')return await serveFile(req,res,join(root,'public/stick/cover.jpg'),'image/jpeg');
+  if(['/stick/cover.jpg','/stick/art-bold.jpg','/stick/art-soft.jpg'].includes(path))return await serveFile(req,res,join(root,'public/stick',basename(path)),'image/jpeg');
   if(path==='/stick/sound.mp3')return await serveFile(req,res,join(root,'public/stick/sound.mp3'),'audio/mpeg');
   if(path==='/'||path==='/index.html')return await serveFile(req,res,join(root,'dist/index.html'),MIME['.html']);
   if(/^\/(?:app\.js|app\.css|app\.js\.map|app\.css\.map)$/.test(path))return await serveFile(req,res,join(root,'dist',file),MIME[extname(file)]);

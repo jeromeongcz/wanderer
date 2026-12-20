@@ -30,3 +30,16 @@
 - 26 tests passed; API smoke + real 9-second output (720×1280, H.264/AAC, 60 FPS, 540 frames,
   9.003 seconds); delayed-save and character-template browser regressions plus light/mobile checks passed.
 - No merge, provider inference, package upgrades, model downloads, or WanderHub changes.
+
+## 2026-12-21 — Artwork style presets
+- Added two distinct, actual renderer presets: Bold Line Stickman (new-project default) and
+  Soft Illustrated Stickman (existing-project fallback). Project-level visual selector in
+  Create Video and Creative Studio, live comparison in Motion Library, export history labels
+  and real rendered thumbnails. All four environment presets are implemented in both styles.
+- Shared deterministic rig geometry, motion, camera and audio; no external artwork model
+  or new dependency. Style changes require reviewing creative and scene approvals again,
+  without changing scripts, actors, actions or audio. Old revisions and exports stay intact.
+- 30 automated tests passed, browser checks passed and both approved styles rendered via the
+  API queue: 720×1280, 30 FPS, 240 frames each, H.264/AAC. Decoded frames differ; the village,
+  room, forest and school scene frames were inspected. Native Windows/macOS and provider
+  sessions were not re-tested.

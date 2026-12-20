@@ -16,12 +16,27 @@ Open http://127.0.0.1:4319. The workspace starts with the editable **Coming home
 ## Workflow
 
 - Story Discovery: independent conversations, story cards, saved and refined versions, text-based Story DNA, manual import or configured AI route.
-- Creative Studio: draft script, choose format, FPS, language and genre, generate or manually import structured plans, review and approve.
+- Creative Studio: draft script, choose artwork style, format, FPS, language and genre, generate or manually import structured plans, review and approve.
 - Scene Production: cast, reusable character templates, motion presets, camera, background, effects, real-time player and action timeline. Each scene can be approved individually.
 - Audio & Composition: upload verified audio, attach narration/dialogue to cues, music bed, relative volume, captions (phrase, estimated word timing or off). Basic amplitude-driven mouth animation when recording is attached.
 - Preview & Export: render single scene or whole project, draft or approved. Queue, notifications, progress and MP4 download included. Project history and independent library persist across restarts.
 
 The included story has caption-only dialogue: no synthesized or cloned voices are included. Import your own authorized voices for actual speech. The original included ambience/music is local. Automatic voice generation, phoneme lip-sync, forced alignment and media-based Story DNA are later work, not pretend features.
+
+## Artwork presets
+
+Select a project-wide style in Create Video or Creative Studio. **Bold Line Stickman**
+has expressive round faces, heavier outlines and colorful flat backgrounds. **Soft
+Illustrated Stickman** retains the original muted look. New blank projects default to
+Bold Line; projects and exports without an explicit style retain Soft Illustration.
+Both use the same motion rig and four environment presets; try the style selector in
+Motion Library before committing to a project look.
+
+Changing a saved style requires creative and scene reapproval, but preserves the existing
+script, actors, movements, camera, effects and audio. Review close character spacing when
+switching to the larger round faces. The renderer reads the selected style from its immutable
+revision, and export history records it. These are procedural artwork presets, not external
+image-generation models.
 
 ## AI (optional)
 
@@ -35,6 +50,7 @@ npm run build
 npm run benchmark                           # nine-second sample
 npm run benchmark -- --story story.mp4       # six-scene, 60-second benchmark
 node tests/smoke-server.mjs                  # API integration test
+node tests/art-style-render.mjs              # actual MP4 for both artwork presets; optional STYLE_RENDER_OUTPUT directory
 # Set SMOKE_RENDER=1 and SMOKE_OUTPUT to an output MP4 path for an actual queue render.
 ```
 
