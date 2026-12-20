@@ -94,3 +94,8 @@
 ## 2026-12-21 — Creative Studio sidebar entry
 - The sidebar item formerly labelled "Create Video" is now "Creative Studio". Outside a project it starts a blank project at the Creative Studio stage (one server record per click); inside an open project it shows that project's Creative Studio stage. The new-story form remains reachable from Home and Projects.
 - Browser check: the nav assertion and the Open-card selector were corrected (the old selector matched no button). The check still fails at the delayed-save race assertion (`Save changes` expected enabled), which fails identically on `main`'s UI code, so it predates this change and is not yet resolved.
+
+## 2026-12-21 — Creative Studio cleanup
+- Removed the Initial story planning panel and the Scene overview list from Creative Studio. The Jobs popover still lists planning jobs and reviews their candidates; the Storyboard tab remains in the stepper.
+- Creative direction: the AI process list now shows readable labels and a one-line description of the selected step, labelled "Planning step". Behaviour and routes are unchanged.
+- Unit tests (36) and the build pass; a Chrome screenshot of the page was checked. The full browser smoke check still has the pre-existing delayed-save assertion failure.
