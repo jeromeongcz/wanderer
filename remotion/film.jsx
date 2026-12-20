@@ -4,6 +4,8 @@ import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill,Sequence,Audio,useCurrentFrame,useVideoConfig,staticFile} from 'remotion';
 import {StickPerson,Village,Rect,Oval,Poly,Tree,House,Capsule} from '../engine/art.jsx';
 import * as Bold from '../engine/bold-art.jsx';
+import {variantStyleIds} from '../engine/art-treatment.mjs';
+import {VariantEnvironment,VariantPerson,PaperGrain} from '../engine/art-variant.jsx';
 import {artStyleOf} from '../app/shared/art-styles.mjs';
 import {actorPose,ease,mix} from '../engine/motion.mjs';
 import {cameraPose} from '../engine/camera.mjs';
@@ -18,18 +20,18 @@ function Camera({scene,poses,t}){const {camera}=useThree(),{width,height}=useVid
  const {x,y,zoom}=cameraPose(scene,t,width,height);
  camera.position.set(x,y,12);camera.lookAt(x,y,0);camera.zoom=zoom;camera.updateProjectionMatrix();
  },[camera,scene,poses,t,width,height]);return null}
-function Stage({scene,t,bold}){const poses=scene.actors.map(a=>actorPose(a,scene,t)),Person=bold?Bold.StickPerson:StickPerson,settings=bold?{room:Bold.Room,forest:Bold.Forest,school:Bold.School,village:Bold.Village}:{room:Room,forest:Forest,school:School,village:Village},Environment=settings[scene.environment]||settings.village;return <><Environment effect={scene.effect}/><Camera scene={scene} poses={poses} t={t}/>{poses.map((p,i)=><Person key={p.actor.id} poseState={p} z={.7+i*.04}/>)}</>}
+function Stage({scene,t,style}){const bold=style==='bold-line',variant=variantStyleIds.includes(style);const poses=scene.actors.map(a=>actorPose(a,scene,t)),Person=bold?Bold.StickPerson:StickPerson,settings=bold?{room:Bold.Room,forest:Bold.Forest,school:Bold.School,village:Bold.Village}:{room:Room,forest:Forest,school:School,village:Village},Environment=settings[scene.environment]||settings.village;return <>{variant?<VariantEnvironment style={style} scene={scene}/>:<Environment effect={scene.effect}/>}<Camera scene={scene} poses={poses} t={t}/>{poses.map((p,i)=>variant?<VariantPerson key={p.actor.id} style={style} poseState={p} z={.7+i*.04}/>:<Person key={p.actor.id} poseState={p} z={.7+i*.04}/>)}</>}
 const drops=Array.from({length:65},(_,i)=>({x:(i*73.83)%100,y:(i*41.73)%100,len:20+(i*19)%45,op:.12+(i%4)*.045}));
-function Weather({kind,t,bold}){
+function Weather({kind,t,bold,mono=false}){
  if(kind==='none')return null;
- if(kind==='rain')return <AbsoluteFill style={{pointerEvents:'none'}}>{drops.map((r,i)=><div key={i} style={{position:'absolute',left:((r.x+t*3.6)%102)-1+'%',top:((r.y+t*(33+i%3*4.2))%105)-4+'%',width:bold?2.1:1.4,height:bold?r.len*1.35:r.len,background:'linear-gradient(180deg,transparent,#eff9fa)',opacity:bold?r.op*1.8:r.op,transform:'rotate(13deg)'}}/>)}</AbsoluteFill>;
- if(kind==='fog'||kind==='smoke')return <AbsoluteFill style={{pointerEvents:'none'}}>{drops.slice(0,8).map((r,i)=><div key={i} style={{position:'absolute',left:((r.x+t*(kind==='smoke'?4:7))%125)-15+'%',top:(kind==='smoke'?70-((r.y+t*10)%55):55+r.y*.3)+'%',width:'43%',height:'12%',borderRadius:'50%',background:'#d5dcd8',filter:'blur(27px)',opacity:.12}}/>)}</AbsoluteFill>;
+ if(kind==='rain')return <AbsoluteFill style={{pointerEvents:'none'}}>{drops.map((r,i)=><div key={i} style={{position:'absolute',left:((r.x+t*3.6)%102)-1+'%',top:((r.y+t*(33+i%3*4.2))%105)-4+'%',width:bold?2.1:1.4,height:bold?r.len*1.35:r.len,background:mono?'linear-gradient(180deg,transparent,#f4f4f4)':'linear-gradient(180deg,transparent,#eff9fa)',opacity:bold?r.op*1.8:r.op,transform:'rotate(13deg)'}}/>)}</AbsoluteFill>;
+ if(kind==='fog'||kind==='smoke')return <AbsoluteFill style={{pointerEvents:'none'}}>{drops.slice(0,8).map((r,i)=><div key={i} style={{position:'absolute',left:((r.x+t*(kind==='smoke'?4:7))%125)-15+'%',top:(kind==='smoke'?70-((r.y+t*10)%55):55+r.y*.3)+'%',width:'43%',height:'12%',borderRadius:'50%',background:mono?'#d9d9d9':'#d5dcd8',filter:'blur(27px)',opacity:.12}}/>)}</AbsoluteFill>;
  if(kind==='flicker')return <AbsoluteFill style={{pointerEvents:'none',background:'#dca360',opacity:.04+.025*Math.sin(t*7)}}/>;
- return <AbsoluteFill style={{pointerEvents:'none'}}>{drops.slice(0,18).map((r,i)=><div key={i} style={{position:'absolute',left:((r.x+t*9)%110)-5+'%',top:(kind==='water'?77+(r.y%23):r.y)+'%',width:kind==='water'?r.len*1.4:r.len*.7,height:kind==='water'?2:4,borderRadius:9,opacity:.12,background:kind==='water'?'#d0e4e3':'#e2ddad',transform:'rotate('+Math.sin(t+i)*7+'deg)'}}/>)}</AbsoluteFill>;
+ return <AbsoluteFill style={{pointerEvents:'none'}}>{drops.slice(0,18).map((r,i)=><div key={i} style={{position:'absolute',left:((r.x+t*9)%110)-5+'%',top:(kind==='water'?77+(r.y%23):r.y)+'%',width:kind==='water'?r.len*1.4:r.len*.7,height:kind==='water'?2:4,borderRadius:9,opacity:.12,background:mono?'#d6d6d6':kind==='water'?'#d0e4e3':'#e2ddad',transform:'rotate('+Math.sin(t+i)*7+'deg)'}}/>)}</AbsoluteFill>;
 }
 function source(id,urls,render){return id==='builtin'?staticFile('stick/sound.mp3'):urls?.[id]?(render?staticFile(urls[id]):urls[id]):null}
 export function Film({project,mediaUrls={},silent=false,render=false}){
- const frame=useCurrentFrame(),{width,height,fps}=useVideoConfig(),{scene,local}=sceneAt(project,frame),bold=artStyleOf(project)==='bold-line';
+ const frame=useCurrentFrame(),{width,height,fps}=useVideoConfig(),{scene,local}=sceneAt(project,frame),style=artStyleOf(project),bold=style!=='soft-illustration';
  const cue=scene.cues.find(c=>{const r=frameRange(sceneAt(project,frame).offset,c.start,c.duration,fps);return frame>=r.from&&frame<r.end}),words=cue?.text?.split(/\s+/)??[];
  const caption=project.captionMode==='off'?'':project.captionMode==='word'&&cue?words[Math.min(words.length-1,Math.floor((local-cue.start)/cue.duration*words.length))]:cue?.text||scene.caption;
  let offset=0;
@@ -40,9 +42,10 @@ export function Film({project,mediaUrls={},silent=false,render=false}){
   offset+=s.duration;
  }
  return <AbsoluteFill style={{background:'#b3c7c8',fontFamily:'Arial,sans-serif'}}>
-  <ThreeCanvas width={width} height={height} orthographic camera={{position:[0,2,12],near:.1,far:50,zoom:width/5.8}} gl={{antialias:true,alpha:false,preserveDrawingBuffer:true}}><Stage scene={scene} t={local} bold={bold}/></ThreeCanvas>
-  <Weather kind={scene.effect} t={local} bold={bold}/>
-  <AbsoluteFill style={{pointerEvents:'none',background:'linear-gradient(180deg,rgba(32,51,59,.08),transparent 25%,transparent 68%,rgba(20,37,44,.20))'}}/>
+  <ThreeCanvas width={width} height={height} orthographic camera={{position:[0,2,12],near:.1,far:50,zoom:width/5.8}} gl={{antialias:true,alpha:false,preserveDrawingBuffer:true}}><Stage scene={scene} t={local} style={style}/></ThreeCanvas>
+  <Weather kind={scene.effect} t={local} bold={bold} mono={style==='monochrome'}/>
+  {style==='hand-drawn'&&<PaperGrain/>}
+  <AbsoluteFill style={{pointerEvents:'none',background:style==='monochrome'?'linear-gradient(180deg,rgba(25,25,25,.10),transparent 25%,transparent 68%,rgba(15,15,15,.24))':'linear-gradient(180deg,rgba(32,51,59,.08),transparent 25%,transparent 68%,rgba(20,37,44,.20))'}}/>
   {!!caption&&<div style={{position:'absolute',left:width*.04,right:width*.04,bottom:height*(bold&&project.format==='9:16'?.19:.12),fontSize:width*(project.format==='16:9'?.035:bold?.058:.049),fontWeight:850,color:'#fffaf0',lineHeight:1.14,textAlign:'center',WebkitTextStroke:bold?'3px #191624':'1.4px #493e35',paintOrder:'stroke fill',textShadow:bold?'0 3px 1px #191624':'0 2px 5px #3b3432'}}>{caption}</div>}
   {!silent&&audios}
  </AbsoluteFill>

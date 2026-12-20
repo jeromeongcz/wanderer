@@ -29,8 +29,15 @@ Select a project-wide style in Create Video or Creative Studio. **Bold Line Stic
 has expressive round faces, heavier outlines and colorful flat backgrounds. **Soft
 Illustrated Stickman** retains the original muted look. New blank projects default to
 Bold Line; projects and exports without an explicit style retain Soft Illustration.
-Both use the same motion rig and four environment presets; try the style selector in
-Motion Library before committing to a project look.
+Four additional presets provide distinct art direction:
+- **Minimal Line Stickman**: fine ink, small eyes, muted pastel settings.
+- **Hand-Drawn Stickman**: irregular contours and a stable locally generated paper-grain tile.
+- **Graphic Novel Stickman**: graphic shading and cinematic teal/ochre scenery.
+- **Monochrome Stickman**: grayscale characters and settings with selective amber lights.
+
+All six use the same motion rig and four environment presets. Each card thumbnail is an actual
+frame from the shared renderer (not an image downloaded from the internet); use the illustrated
+style picker in Motion Library to compare the motion before committing to a project look.
 
 Changing a saved style requires creative and scene reapproval, but preserves the existing
 script, actors, movements, camera, effects and audio. Review close character spacing when
@@ -50,7 +57,8 @@ npm run build
 npm run benchmark                           # nine-second sample
 npm run benchmark -- --story story.mp4       # six-scene, 60-second benchmark
 node tests/smoke-server.mjs                  # API integration test
-node tests/art-style-render.mjs              # actual MP4 for both artwork presets; optional STYLE_RENDER_OUTPUT directory
+node tests/art-style-render.mjs              # actual MP4 for all six styles; optional STYLE_RENDER_OUTPUT directory and STYLE_RENDER_FORMAT=16:9
+node scripts/style-thumbnails.mjs <directory> # regenerate thumbnails from the six 16:9 comparison MP4s
 # Set SMOKE_RENDER=1 and SMOKE_OUTPUT to an output MP4 path for an actual queue render.
 ```
 

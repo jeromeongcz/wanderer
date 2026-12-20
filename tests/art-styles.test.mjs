@@ -3,15 +3,16 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {artStyleIds,artStyleOf,artStyleInfo,DEFAULT_ART_STYLE,LEGACY_ART_STYLE} from '../app/shared/art-styles.mjs';
+import {artStyles,artStyleIds,artStyleOf,artStyleInfo,DEFAULT_ART_STYLE,LEGACY_ART_STYLE} from '../app/shared/art-styles.mjs';
 import {makeProject,sampleProject,validateProject} from '../app/shared/domain.mjs';
 import {makeCandidate,candidateChanges,applyCandidateChanges} from '../app/shared/candidates.mjs';
 import {creativePrompt} from '../app/server/discovery.mjs';
 import {createStore} from '../app/server/store.mjs';
 import {actorPose} from '../engine/motion.mjs';
 import {rigPose} from '../engine/rig.mjs';
+import {artTreatment,treatmentColor,variantStyleIds,sketchRadius} from '../engine/art-treatment.mjs';
 test('artwork presets are explicit, new projects default to bold, and legacy data retains original style',()=>{
- assert.deepEqual(artStyleIds,['bold-line','soft-illustration']);
+ assert.deepEqual(artStyleIds,['bold-line','soft-illustration','minimal-line','hand-drawn','graphic-novel','monochrome']);
  assert.equal(makeProject().artStyle,DEFAULT_ART_STYLE);
  assert.equal(sampleProject().artStyle,LEGACY_ART_STYLE);
  const old=sampleProject();delete old.artStyle;
@@ -30,7 +31,7 @@ test('AI candidates and prompts respect user-selected style and cannot silently 
   assert.ok(selected.length);assert.equal(applyCandidateChanges(p,candidate,selected).artStyle,'bold-line');
   const prompt=creativePrompt(p,process);assert.match(prompt,/Bold Line Stickman/);assert.match(prompt,/"artStyle":"bold-line"/);assert.match(prompt,/do not change it/);
  }
- assert.match(creativePrompt({...p,artStyle:'soft-illustration'}),/Soft Illustrated Stickman/);
+ for(const style of artStyles){const q={...p,artStyle:style.id};assert.ok(creativePrompt(q).includes(style.label));assert.equal(makeCandidate('creative-plan',q,raw,null).artStyle,style.id)}
 });
 test('style selection persists through save, restart and revision history; invalidates only approvals and keeps content',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'wanderer-styles-'));let store=createStore(dir);
@@ -45,7 +46,8 @@ test('style selection persists through save, restart and revision history; inval
   assert.equal(p.artStyle,'bold-line');assert.equal(p.approved,false);assert.equal(p.scenes[0].approved,false);
   assert.deepEqual({...p.scenes[0],approved:true},original);
   assert.equal(store.version(p.id,reviewed).data.artStyle,LEGACY_ART_STYLE);
-  const id=p.id;store.close();store=createStore(dir);
+  for(const artStyle of artStyleIds.filter(s=>s!=='bold-line')){p=store.approve(p.id,p.revision,'creative');p=store.approve(p.id,p.revision,p.scenes[0].id);p=store.updateProject(p.id,p.revision,{...p,artStyle,approved:true});assert.equal(p.artStyle,artStyle);assert.equal(p.approved,false);assert.equal(p.scenes[0].approved,false);assert.deepEqual({...p.scenes[0],approved:true},original)}
+  p=store.updateProject(p.id,p.revision,{...p,artStyle:'bold-line'});const id=p.id;store.close();store=createStore(dir);
   assert.equal(store.project(id).artStyle,'bold-line');assert.equal(artStyleOf(store.project(id)),DEFAULT_ART_STYLE);
  }finally{store.close();await rm(dir,{recursive:true,force:true})}
 });
@@ -53,8 +55,16 @@ test('style choice does not change the shared motion or inverse-kinematics pose'
  const p=sampleProject(),scene=p.scenes[0],actor=scene.actors[0];
  for(const t of [0,.25,1,2,3.6,4.1,6,8.7]){
   const classic=rigPose(actorPose(actor,scene,t));
-  const bold=rigPose(actorPose(actor,{...scene,artStyle:'bold-line'},t));
-  assert.deepEqual(classic,bold);
-  assert.ok([...bold.hipL,...bold.kneeL,...bold.ankL,...bold.head].every(Number.isFinite));
+  for(const artStyle of artStyleIds){const variant=rigPose(actorPose(actor,{...scene,artStyle},t));assert.deepEqual(classic,variant);assert.ok([...variant.hipL,...variant.kneeL,...variant.ankL,...variant.head].every(Number.isFinite))}
  }
+});
+
+test('renderer treatments are deterministic, distinct, and keep original styles unchanged',()=>{
+ assert.deepEqual(variantStyleIds,artStyleIds.slice(2));
+ assert.equal(new Set(artStyles.map(s=>s.thumbnail)).size,6);
+ for(const id of ['bold-line','soft-illustration'])assert.equal(artTreatment(id).color('#a4b5c6'),'#a4b5c6');
+ assert.equal(new Set(variantStyleIds.map(id=>treatmentColor(id,'#a4b5c6'))).size,4);
+ assert.equal(artTreatment('minimal-line','actor').dotEyes,true);assert.equal(artTreatment('hand-drawn').rough,true);assert.equal(artTreatment('graphic-novel').shade,true);
+ const gray=artTreatment('monochrome','actor').color('#efbd67');assert.equal(gray.slice(1,3),gray.slice(3,5));assert.equal(gray.slice(1,3),gray.slice(5,7));
+ assert.notEqual(artTreatment('monochrome').color('#efbd67'),gray);assert.equal(sketchRadius(18,64),sketchRadius(18,64));
 });

@@ -43,3 +43,23 @@
   API queue: 720×1280, 30 FPS, 240 frames each, H.264/AAC. Decoded frames differ; the village,
   room, forest and school scene frames were inspected. Native Windows/macOS and provider
   sessions were not re-tested.
+
+## 2026-12-21 — Six-style artwork collection (PR #2 follow-up)
+- Added Minimal Line, Hand-Drawn, Graphic Novel and Monochrome Stickman after reference
+  concept review. Existing Bold Line and Soft Illustrated presets/defaults are retained.
+- Three.js draws each preset with original deterministic geometry, distinct line weights,
+  facial treatment, palettes, scenery and shading. Hand-Drawn includes stable locally
+  generated paper grain; Monochrome keeps character colors grayscale with selective warm
+  environmental lights. New styles are procedural approximations of the approved concept
+  sheet, not imported picture assets or pixel-perfect reproductions.
+- All six illustrated cards in Create Video, Creative Studio and Motion Library; mobile
+  two-column layout, live motion preview and persisted project-wide style. Six consistent
+  450×300 thumbnails captured directly from actual 16:9 renderer output; reproducible
+  extraction script. No Internet artwork or extra dependencies.
+- 31 automated tests and production build passed. Browser smoke verified all six thumbnail
+  loads, style selection and save, six distinct live canvas pictures, mobile layout and
+  existing regressions. Render queue exported all six styles, each with four environments,
+  walking/running, waving, blinking, talking and rain; 1280×720, 30 FPS, 240 frames, H.264/AAC.
+  Final decoded pictures were distinct and all 24 environment frames visually inspected.
+  Native Windows/macOS were not retested; new-style portrait export not separately
+  re-rendered in this pass (portrait previews exercised in browser). No merge or WanderHub changes.

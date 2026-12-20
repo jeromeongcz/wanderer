@@ -1,15 +1,22 @@
-import React,{useMemo,useLayoutEffect} from 'react';
+import React,{useMemo,useLayoutEffect,createContext,useContext} from 'react';
 import * as THREE from 'three';
 import {useThree} from '@react-three/fiber';
 import {ThreeCanvas} from '@remotion/three';
 import {rigPose} from './rig.mjs';
+import {defaultTreatment,sketchRadius} from './art-treatment.mjs';
+export const ArtworkTreatmentContext=createContext(defaultTreatment);
+export const useArtworkTreatment=()=>useContext(ArtworkTreatmentContext);
+export function Sky({c}){const art=useArtworkTreatment();return <color attach="background" args={[art.color(c)]}/>}
+
 const C={ink:'#453630',skin:'#ebbb91',boy:'#d5a64e',pants:'#485865',father:'#6e9a8e',shoe:'#483c37'};
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 const mod=(n,m)=>((n%m)+m)%m;
-function Oval({x=0,y=0,z=0,rx=1,ry=rx,c,angle=0,opacity=1}){return <mesh position={[x,y,z]} scale={[rx,ry,1]} rotation={[0,0,angle]}><circleGeometry args={[1,32]}/><meshBasicMaterial color={c} transparent={opacity<1} opacity={opacity} depthWrite={opacity===1}/></mesh>}
-function Rect({x=0,y=0,z=0,w,h,c,r=0,opacity=1}){return <mesh position={[x,y,z]} rotation={[0,0,r]}><planeGeometry args={[w,h]}/><meshBasicMaterial color={c} transparent={opacity<1} opacity={opacity} depthWrite={opacity===1} side={THREE.DoubleSide}/></mesh>}
-function Poly({points,c,z=0}){const g=useMemo(()=>{let s=new THREE.Shape();points.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();return new THREE.ShapeGeometry(s)},[JSON.stringify(points)]);return <mesh position={[0,0,z]} geometry={g}><meshBasicMaterial color={c} side={THREE.DoubleSide}/></mesh>}
-function Path({cmd,c,z=0}){const g=useMemo(()=>{const s=new THREE.Shape();for(const v of cmd){const [type,...a]=v;if(type==='M')s.moveTo(...a);else if(type==='L')s.lineTo(...a);else if(type==='Q')s.quadraticCurveTo(...a);else if(type==='C')s.bezierCurveTo(...a);else s.closePath()}return new THREE.ShapeGeometry(s)},[JSON.stringify(cmd)]);return <mesh geometry={g} position={[0,0,z]}><meshBasicMaterial color={c} side={THREE.DoubleSide}/></mesh>}
+function Oval({x=0,y=0,z=0,rx=1,ry=rx,c,angle=0,opacity=1}){const art=useArtworkTreatment(),rough=art.rough&&Math.min(rx,ry)>.16;
+ const shape=useMemo(()=>{if(!rough)return null;const s=new THREE.Shape();for(let i=0;i<64;i++){const a=i/64*Math.PI*2,r=sketchRadius(i,64),x=Math.cos(a)*r,y=Math.sin(a)*r;i?s.lineTo(x,y):s.moveTo(x,y)}s.closePath();return s},[rough]);
+ return <mesh position={[x,y,z]} scale={[rx,ry,1]} rotation={[0,0,angle]}>{shape?<shapeGeometry args={[shape]}/>:<circleGeometry args={[1,32]}/>}<meshBasicMaterial color={art.color(c)} transparent={opacity<1} opacity={opacity} depthWrite={opacity===1}/></mesh>}
+function Rect({x=0,y=0,z=0,w,h,c,r=0,opacity=1}){const art=useArtworkTreatment();return <mesh position={[x,y,z]} rotation={[0,0,r]}><planeGeometry args={[w,h]}/><meshBasicMaterial color={art.color(c)} transparent={opacity<1} opacity={opacity} depthWrite={opacity===1} side={THREE.DoubleSide}/></mesh>}
+function Poly({points,c,z=0}){const g=useMemo(()=>{let s=new THREE.Shape();points.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();return new THREE.ShapeGeometry(s)},[JSON.stringify(points)]);const art=useArtworkTreatment();return <mesh position={[0,0,z]} geometry={g}><meshBasicMaterial color={art.color(c)} side={THREE.DoubleSide}/></mesh>}
+function Path({cmd,c,z=0}){const g=useMemo(()=>{const s=new THREE.Shape();for(const v of cmd){const [type,...a]=v;if(type==='M')s.moveTo(...a);else if(type==='L')s.lineTo(...a);else if(type==='Q')s.quadraticCurveTo(...a);else if(type==='C')s.bezierCurveTo(...a);else s.closePath()}return new THREE.ShapeGeometry(s)},[JSON.stringify(cmd)]);const art=useArtworkTreatment();return <mesh geometry={g} position={[0,0,z]}><meshBasicMaterial color={art.color(c)} side={THREE.DoubleSide}/></mesh>}
 function Capsule({a,b,width,c,z=0}){const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy),rot=Math.atan2(dy,dx);return <group><Rect x={(a[0]+b[0])/2} y={(a[1]+b[1])/2} z={z} w={d} h={width} c={c} r={rot}/><Oval x={a[0]} y={a[1]} z={z+.002} rx={width/2} c={c}/><Oval x={b[0]} y={b[1]} z={z+.003} rx={width/2} c={c}/></group>}
 function OutlinedBone({a,b,w,c,z}){return <><Capsule a={a} b={b} width={w+.055} c={C.ink} z={z}/><Capsule a={a} b={b} width={w} c={c} z={z+.008}/></>}
 function Limb({a,b,c,w,fill,z}){return <><OutlinedBone a={a} b={b} w={w} c={fill} z={z}/><OutlinedBone a={b} b={c} w={w*.88} c={fill} z={z+.012}/></>}
