@@ -23,8 +23,8 @@ try{
  for(let i=0;i<40;i++){if(await ev("document.body.innerText.includes('Coming home')"))break;await wait(250)}
  assert.equal(await ev("document.body.innerText.includes('Bring your story')"),true);
  if(process.env.SMOKE_SCREENSHOT){const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(process.env.SMOKE_SCREENSHOT,Buffer.from(shot.data,'base64'))}
- await ev("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Open').click()");await wait(700);
- assert.equal(await ev("document.body.innerText.includes('Creative Studio')"),true);
+ await ev("document.querySelector('button[aria-label^=\"Open \"]').click()");await wait(700);
+ assert.equal(await ev("document.querySelector('.stepper button.active')?.textContent.includes('Creative Studio')"),true);
  assert.equal(await ev("document.querySelector('input[type=radio][value=soft-illustration]').checked"),true);
  assert.equal(await ev("document.querySelectorAll('.art-style-option').length"),6);
  assert.equal(await ev("[...document.querySelectorAll('.art-style-option img')].every(i=>i.complete&&i.naturalWidth>0)"),true);
@@ -128,10 +128,10 @@ try{
  await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await wait(300);
  assert.equal(await ev("document.documentElement.scrollWidth <= window.innerWidth + 2"),true);
  if(process.env.SMOKE_MOBILE_SCREENSHOT){const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(process.env.SMOKE_MOBILE_SCREENSHOT,Buffer.from(shot.data,'base64'))}
- await ev("document.querySelector('.nav-list button[aria-label=\"Create Video\"]').click()");await wait(300);
- assert.equal(await ev("document.querySelector('input[type=radio][value=bold-line]').checked"),true);
+ await ev("document.querySelector('.nav-list button[aria-label=\"Creative Studio\"]').click()");await wait(500);
+ assert.equal(await ev("document.querySelector('.stepper button.active')?.textContent.includes('Creative Studio')"),true);
+ assert.equal(await ev("document.body.innerText.includes('Creative direction') && document.body.innerText.includes('Story & script')"),true);
  assert.equal(await ev("document.documentElement.scrollWidth <= window.innerWidth + 2"),true);
- assert.equal(await ev("document.body.innerText.includes('Story premise') && document.body.innerText.includes('Target duration') && document.body.innerText.includes('No Creative Plan AI route configured')"),true);
- assert.equal(await ev("document.querySelector('form button[type=submit]').disabled"),true);
+ assert.equal(await ev("document.querySelector('.nav-list button[aria-label=\"Projects\"]').classList.contains('active')"),false);
  assert.deepEqual(errors,[]);console.log('Browser smoke passed: speech cue accordion, collapse/expand all, new cue, editing and upload while collapsed, mobile cue layout, desktop dashboard, six artwork selectors, distinct rendered previews and persistence, project editor/ThreeCanvas, template save, delayed save race, appearance and mobile artwork selector without overflow, storyboard real preview, approval, generation route guard and mobile layout.');
 }finally{ws?.close();browser.kill('SIGTERM');server.kill('SIGTERM');await wait(500);await rm(temp,{recursive:true,force:true}).catch(()=>{})}

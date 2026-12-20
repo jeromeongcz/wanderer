@@ -16,7 +16,7 @@ Open http://127.0.0.1:4319. The workspace starts with the editable **Coming home
 ## Workflow
 
 - Story Discovery: independent conversations, story cards, saved and refined versions, text-based Story DNA, manual import or configured AI route.
-- Create Video: enter the title, premise, language, artwork and target duration. **Create project** saves a draft and queues a complete AI story plan through the selected Creative Plan route, after confirming the provider/model/reasoning. Manual drafts remain available.
+- Creative Studio (sidebar): starts a blank project at its Creative Studio stage; inside an open project it shows that project's Creative Studio stage. The new-story form (Projects or Home → **Create video**) still enters the title, premise, language, artwork and target duration. **Create project** saves a draft and queues a complete AI story plan through the selected Creative Plan route, after confirming the provider/model/reasoning. Manual drafts remain available.
 - Creative Studio: review initial story research/development, script, cast appearance, environments, scene actions and speech timings; accept the complete AI candidate, edit as needed, then approve.
 - Storyboard: ordered scenes, selected-scene live animation preview, cast, locations, camera, effects, action and dialogue timings. Approve the storyboard to capture a saved reference for production.
 - Scene Production: **Generate Scene** uses the selected approved storyboard scene through the Scene Direction route. Review the scoped draft before accepting; it preserves the scene title, location, duration, cast appearance, speech and planned actions. Manually adjust cast, templates, motion, camera, background, effects and timeline. Approve each scene individually.
@@ -29,7 +29,7 @@ The included story has caption-only dialogue: no synthesized or cloned voices ar
 
 ## Artwork presets
 
-Select a project-wide style in Create Video or Creative Studio. **Bold Line Stickman**
+Select a project-wide style in the new-story form or Creative Studio. **Bold Line Stickman**
 has expressive round faces, heavier outlines and colorful flat backgrounds. **Soft
 Illustrated Stickman** retains the original muted look. New blank projects default to
 Bold Line; projects and exports without an explicit style retain Soft Illustration.

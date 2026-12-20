@@ -90,3 +90,7 @@
 - The user explicitly approved merging the accumulated Wanderer work into `origin/main`, including merge commits `151ced0`, `1acec14`, `e1f6323` and squash commit `56d4123` (#4). The earlier "no merge to main" statements above describe the state before that approval.
 - The approved work includes the AI story planning, the Storyboard after Creative Studio (approved as a separate snapshot) and scoped Generate Scene from #4 (`app/client/storyboard.jsx`, `app/server/initial-plan.mjs`).
 - Status check: working tree clean, 36 automated tests passing. PR records and CI were not checked (`gh` not authenticated); native Windows/macOS and live provider tests remain unverified.
+
+## 2026-12-21 — Creative Studio sidebar entry
+- The sidebar item formerly labelled "Create Video" is now "Creative Studio". Outside a project it starts a blank project at the Creative Studio stage (one server record per click); inside an open project it shows that project's Creative Studio stage. The new-story form remains reachable from Home and Projects.
+- Browser check: the nav assertion and the Open-card selector were corrected (the old selector matched no button). The check still fails at the delayed-save race assertion (`Save changes` expected enabled), which fails identically on `main`'s UI code, so it predates this change and is not yet resolved.
