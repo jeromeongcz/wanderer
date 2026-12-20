@@ -23,9 +23,12 @@ export function providerLaunch(name,{platform=process.platform,path=process.env.
       const pkg=JSON.parse(read(win32.join(root,'package.json')));
       if(pkg.name!==packages[name])continue;
       const entry=typeof pkg.bin==='string'?pkg.bin:pkg.bin?.[name];
-      if(typeof entry!=='string'||! /\.(?:c?js|mjs)$/i.test(entry))continue;
+      if(typeof entry!=='string')continue;
       const script=win32.resolve(root,entry);
       if(!script.toLowerCase().startsWith((root+'\\').toLowerCase())||!exists(script))continue;
+      // Claude Code ships a native claude.exe, which the npm .cmd shim runs directly.
+      if(/\.exe$/i.test(entry))return {bin:script,args:[]};
+      if(!/\.(?:c?js|mjs)$/i.test(entry))continue;
       return {bin:node,args:[script]};
     }catch{/* Not a matching npm installation in this directory. */}
   }

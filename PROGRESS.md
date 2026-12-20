@@ -99,3 +99,7 @@
 - Removed the Initial story planning panel and the Scene overview list from Creative Studio. The Jobs popover still lists planning jobs and reviews their candidates; the Storyboard tab remains in the stepper.
 - Creative direction: the AI process list now shows readable labels and a one-line description of the selected step, labelled "Planning step". Behaviour and routes are unchanged.
 - Unit tests (36) and the build pass; a Chrome screenshot of the page was checked. The full browser smoke check still has the pre-existing delayed-save assertion failure.
+
+## 2026-12-21 — Claude Code provider launch fix
+- Windows npm installs Claude Code as a native `bin/claude.exe`; the launcher only accepted JavaScript entries and fell back to a PATH lookup that cannot spawn the `.cmd` shim, so the provider reported "Install the supported local provider CLI". It now launches the native entry from its own package folder, with a containment check. Covered by `tests/provider-launch.test.mjs`.
+- Still open: the optional `@anthropic-ai/claude-agent-sdk` is not installed, so catalog and generation fail with "Install the optional Claude Agent SDK". It is not in package.json; adding it is a dependency decision.
