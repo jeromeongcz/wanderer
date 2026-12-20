@@ -41,6 +41,7 @@ const groups=[['layout',['title','duration','environment','effect','camera']],['
 export function candidateChanges(current,proposed){
  const changes=[],add=(id,label,old,next,sceneId=null)=>{if(!eq(old,next))changes.push({id,label,before:old,after:next,sceneId})};
  add('story','Story / script',fields(current,['title','premise','script']),fields(proposed,['title','premise','script']));
+ add('research','Initial story research and visual direction',current.initialResearch??null,proposed.initialResearch??null);
  if(!eq(current.scenes.map(s=>s.id),proposed.scenes.map(s=>s.id))){
   add('structure','Scene structure, order and content',current.scenes.map(s=>({...s,approved:false})),proposed.scenes.map(s=>({...s,approved:false})));return changes;
  }
@@ -53,6 +54,7 @@ export function applyCandidateChanges(current,proposed,selected){
  let p=copy(current);for(const c of changes.filter(x=>selected.includes(x.id))){
   if(c.id==='structure')p.scenes=copy(c.after);
   else if(c.id==='story')Object.assign(p,copy(c.after));
+  else if(c.id==='research'){if(c.after)p.initialResearch=copy(c.after);else delete p.initialResearch;}
   else p.scenes=p.scenes.map(s=>s.id===c.sceneId?{...s,...copy(c.after),approved:false}:s);
  }
  return validateProject(p);

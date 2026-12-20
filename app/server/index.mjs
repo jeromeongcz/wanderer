@@ -12,6 +12,7 @@ import {artStyles} from '../shared/art-styles.mjs';
 import {createStore,newId,fault} from './store.mjs';
 import {createJobs,hash} from './jobs.mjs';
 import {newConversation,addMessage,addReply,parseReply,discoveryPrompt,creativePrompt,storyTypes} from './discovery.mjs';
+import {initialDraft,initialPlanInput,storyboardSceneInput} from './initial-plan.mjs';
 import {validateProject,makeProject,readiness,processes,ID} from '../shared/domain.mjs';
 
 import {applyCandidateChanges,candidateChanges} from '../shared/candidates.mjs';
@@ -46,6 +47,17 @@ function json(res,status,data){res.writeHead(status,{'content-type':'application
 async function body(req,limit=2_000_000){if((req.headers['content-type']||'').split(';')[0]!=='application/json')throw fault(415,'Expected JSON');let bytes=0,parts=[];for await(const chunk of req){bytes+=chunk.length;if(bytes>limit)throw fault(413,'Request too large');parts.push(chunk)}try{const v=JSON.parse(Buffer.concat(parts));if(!v||typeof v!=='object'||Array.isArray(v))throw Error();return v}catch{throw fault(400,'Invalid JSON')}}
 function routeGuard(route){if(!route||!providerIds.includes(route.provider)||typeof route.model!=='string'||typeof route.reasoning!=='string')throw fault(400,'Select a valid provider, model and reasoning');const models=store.pref('catalog:'+route.provider,[]);if(!models.some(m=>m.id===route.model&&m.reasoning.includes(route.reasoning)))throw fault(400,'Discover available models and select a supported route');return {provider:route.provider,model:route.model,reasoning:route.reasoning}}
 function confirmedRoute(b,process){const route=routeGuard(routeFor(store.pref('routes',emptyRoutes),process));if(b.confirm!==true)throw fault(409,'Confirm the AI request first');if(store.pref('limit:'+route.provider,null)){if(!b.confirmLimit)throw fault(429,'Provider reported a limit. Explicitly confirm a new attempt.');store.setPref('limit:'+route.provider,null)}return route;}
+function confirmedDisplayedRoute(b,process,mode){
+ const expected=routeGuard(routeFor(store.pref('routes',emptyRoutes),process));
+ if(b.expectedRoute?.provider!==expected.provider||b.expectedRoute?.model!==expected.model||b.expectedRoute?.reasoning!==expected.reasoning)throw fault(409,'AI route changed. Review the current provider/model before confirming.');
+ if(mode==='research'&&(expected.provider!=='Claude Code'||!runner.providers[expected.provider]?.research))throw fault(400,'Live web research requires the configured Claude Code WebSearch integration. Choose premise-based planning explicitly or change the route.');
+ return confirmedRoute(b,process);
+}
+function startInitialPlan(p,b,spec,route){
+ const payload={project:p,projectId:p.id,revision:p.revision,sceneId:null,...spec};
+ return runner.submit('initial-plan',payload,{name:spec.mode==='research'?'Research story & plan storyboard':'Develop story & plan storyboard',scope:{type:'project',id:p.id,mode:spec.mode,targetDuration:spec.targetDuration},key:hash([payload,route]),route});
+}
+
 async function serveFile(req,res,file,type){
  let info;try{info=await stat(file)}catch{throw fault(404,'File not found')};if(!info.isFile())throw fault(404,'File not found');
  const range=req.headers.range;let start=0,end=info.size-1,status=200;
@@ -92,10 +104,16 @@ const server=http.createServer(async(req,res)=>{
   if(path==='/api/health'&&m==='GET')return json(res,200,{ok:true,node:process.version,platform:process.platform,renderer:'Remotion',workspace:dir});
   if(path==='/api/templates/characters'&&m==='POST'){const b=await body(req),draft=makeProject();draft.scenes[0].actors=[{...b.actor,id:'template'}];const actor=validateProject(draft).scenes[0].actors[0];const entries=store.pref('characterTemplates',[]);if(entries.length>=100)throw fault(400,'Character library is full');const item={...actor,id:newId()};store.setPref('characterTemplates',[...entries,item]);return json(res,201,item)}
   if(path.startsWith('/api/templates/characters/')&&m==='DELETE'){const id=safeId(path.split('/').at(-1));store.setPref('characterTemplates',store.pref('characterTemplates',[]).filter(a=>a.id!==id));return json(res,200,{ok:true})}
+  if(path==='/api/projects/plan'&&m==='POST'){
+   const b=await body(req),draft=initialDraft(b.project),spec=initialPlanInput(draft,b.mode,b.targetDuration),route=confirmedDisplayedRoute(b,'creative-plan',spec.mode);
+   const p=store.createProject(draft);
+   try{const job=startInitialPlan(p,b,spec,route);return json(res,201,{project:p,job:jobSummary(job)})}
+   catch(e){return json(res,201,{project:p,job:null,error:'Draft saved, but the planning job could not be queued. Open Creative Studio and try planning again.'})}
+  }
   if(path==='/api/projects'&&m==='POST'){const b=await body(req);return json(res,201,store.createProject(b.project??makeProject(b.title||'Untitled story')))}
-  let match=/^\/api\/projects\/([\w-]+)(?:\/(versions|approve|render|generate|apply|restore|clone))?$/.exec(path);
+  let match=/^\/api\/projects\/([\w-]+)(?:\/(versions|approve|render|generate|apply|restore|clone|initial-plan|generate-scene))?$/.exec(path);
   if(match){const id=safeId(match[1]),op=match[2];let p=store.project(id);if(!p)throw fault(404,'Project not found');
-   if(m==='GET'&&!op)return json(res,200,p);if(m==='GET'&&op==='versions')return json(res,200,store.versions(id));
+   if(m==='GET'&&!op)return json(res,200,p);if(m==='GET'&&op==='versions')return json(res,200,store.versions(id));if(m==='GET'&&op==='initial-plan')return json(res,200,jobSummary(store.latestInitialPlan(id))??null);
    if(m==='DELETE'&&!op){if(store.activeJobs().some(j=>j.scope?.id===id))throw fault(409,'Cancel active project jobs first');store.deleteProject(id);return json(res,200,{ok:true})}
    if(m==='PUT'&&!op){const b=await body(req);return json(res,200,store.updateProject(id,b.revision,b.project))}
    if(m==='POST'){
@@ -105,11 +123,22 @@ const server=http.createServer(async(req,res)=>{
     if(op==='render'){
      if(b.revision!==p.revision)throw fault(409,'Save current edits before rendering');
      const project=validateProject(b.sceneId?{...p,scenes:p.scenes.filter(s=>s.id===b.sceneId)}:p),assets=store.assets();
-     const ready=readiness(project,assets);if(ready.blockers.length)throw fault(400,ready.blockers.join('; '));if(b.draft!==true&&(!p.approved||project.scenes.some(s=>!s.approved)))throw fault(409,'Approve the creative plan and scenes, or explicitly render a draft');
+     const ready=readiness(project,assets);if(ready.blockers.length)throw fault(400,ready.blockers.join('; '));if(b.draft!==true&&(!p.approved||p.initialResearch&&!p.storyboard||project.scenes.some(s=>!s.approved)))throw fault(409,'Approve the creative plan, required storyboard and scenes, or explicitly render a draft');
      const ids=new Set(project.scenes.flatMap(s=>[s.music?.assetId,...s.cues.map(c=>c.assetId)]).filter(Boolean));const media=assets.filter(a=>ids.has(a.id));const payload={project,projectId:id,revision:p.revision,media,sceneId:b.sceneId??null,draft:b.draft===true};return json(res,202,runner.submit('render',payload,{name:b.draft?'Render draft':'Render video',scope:{type:'project',id},key:hash(payload),route:null}));
     }
+    if(op==='initial-plan'){
+     if(b.revision!==p.revision)throw fault(409,'Save the project before planning');
+     const spec=initialPlanInput(p,b.mode,b.targetDuration),route=confirmedDisplayedRoute(b,'creative-plan',spec.mode);
+     return json(res,202,jobSummary(startInitialPlan(p,b,spec,route)));
+    }
+    if(op==='generate-scene'){
+     if(b.revision!==p.revision)throw fault(409,'Save the project before scene generation');
+     const sceneId=safeId(b.sceneId),spec=storyboardSceneInput(p,sceneId,limitedText(b.instruction,4000)),route=confirmedDisplayedRoute(b,'scene-direction');
+     const payload={project:p,projectId:id,revision:p.revision,sceneId,prompt:spec.prompt};
+     return json(res,202,jobSummary(runner.submit('storyboard-scene',payload,{name:'Generate scene · '+spec.planned.title,scope:{type:'project',id,sceneId},key:hash([payload,route]),route})));
+    }
     if(op==='generate'){if(b.revision!==p.revision)throw fault(409,'Save the current revision before generation');const process=processes.includes(b.process)?b.process:null;if(!process||process==='discovery')throw fault(400,'Choose a creative process');const route=confirmedRoute(b,process);const sceneScoped=['scene-direction','character-design','environment-design','motion-direction','audio-direction','review'].includes(process);const scene=sceneScoped?p.scenes.find(s=>s.id===b.sceneId):null;if(sceneScoped&&!scene)throw fault(400,'Choose a scene for this process');const payload={project:p,projectId:id,revision:p.revision,sceneId:scene?.id??null,prompt:creativePrompt(scene?{...p,scenes:[scene]}:p,process,limitedText(b.instruction,4000)+(scene?' Return exactly one scene. Preserve its actor and cue IDs.':''))};return json(res,202,runner.submit(process,payload,{name:'Generate '+process.replaceAll('-',' '),scope:{type:'project',id},key:hash([payload,route]),route}));}
-    if(op==='apply'){const j=store.job(safeId(b.jobId));if(j?.state!=='completed'||j.result?.projectId!==id||j.result.revision!==p.revision||!j.result.candidate||b.revision!==p.revision)throw fault(409,'Candidate is missing or outdated');let candidate;try{candidate=applyCandidateChanges(p,j.result.candidate,b.selected)}catch(e){throw fault(400,e.message)}return json(res,200,store.updateProject(id,p.revision,candidate))}
+    if(op==='apply'){const j=store.job(safeId(b.jobId));if(j?.state!=='completed'||j.result?.projectId!==id||j.result.revision!==p.revision||!j.result.candidate||b.revision!==p.revision)throw fault(409,'Candidate is missing or outdated');let candidate;try{if(['initial-plan','storyboard-scene'].includes(j.process)){const changes=candidateChanges(p,j.result.candidate);if(!Array.isArray(b.selected)||b.selected.length!==changes.length||changes.some(c=>!b.selected.includes(c.id)))throw Error('Accept the complete generated plan or scene to keep dependent changes consistent')}candidate=applyCandidateChanges(p,j.result.candidate,b.selected)}catch(e){throw fault(400,e.message)}return json(res,200,store.updateProject(id,p.revision,candidate))}
 
    }
   }

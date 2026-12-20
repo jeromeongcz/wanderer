@@ -16,10 +16,14 @@ Open http://127.0.0.1:4319. The workspace starts with the editable **Coming home
 ## Workflow
 
 - Story Discovery: independent conversations, story cards, saved and refined versions, text-based Story DNA, manual import or configured AI route.
-- Creative Studio: draft script, choose artwork style, format, FPS, language and genre, generate or manually import structured plans, review and approve.
-- Scene Production: cast, reusable character templates, motion presets, camera, background, effects, real-time player and action timeline. Each scene can be approved individually.
+- Create Video: enter the title, premise, language, artwork and target duration. **Create project** saves a draft and queues a complete AI story plan through the selected Creative Plan route, after confirming the provider/model/reasoning. Manual drafts remain available.
+- Creative Studio: review initial story research/development, script, cast appearance, environments, scene actions and speech timings; accept the complete AI candidate, edit as needed, then approve.
+- Storyboard: ordered scenes, selected-scene live animation preview, cast, locations, camera, effects, action and dialogue timings. Approve the storyboard to capture a saved reference for production.
+- Scene Production: **Generate Scene** uses the selected approved storyboard scene through the Scene Direction route. Review the scoped draft before accepting; it preserves the scene title, location, duration, cast appearance, speech and planned actions. Manually adjust cast, templates, motion, camera, background, effects and timeline. Approve each scene individually.
 - Audio & Composition: collapsible speech-cue cards with speaker, time range, recording status and dialogue preview; expand a cue to edit it or expand/collapse all cues. Upload verified audio, attach narration/dialogue to cues, music bed, relative volume, captions (phrase, estimated word timing or off). Basic amplitude-driven mouth animation when recording is attached.
 - Preview & Export: render single scene or whole project, draft or approved. Queue, notifications, progress and MP4 download included. Project history and independent library persist across restarts.
+
+Initial planning supports premise-based development with any configured provider. Live web research is available only when the configured Creative Plan route is Claude Code with its supported WebSearch adapter. Sources returned by search are retained but not independently verified; generated factual notes require review. Codex and OpenRouter Free use premise-based planning, not live research. No provider fallback, automatic approvals, generated-code execution or external artwork generation is implied. The existing rig, four environments and six artwork presets are the visual vocabulary. AI jobs use the existing progress, cancellation and notification system. Story or layout changes invalidate the approved storyboard; production edits preserve its original snapshot. Existing projects retain their previous stage IDs and content.
 
 The included story has caption-only dialogue: no synthesized or cloned voices are included. Import your own authorized voices for actual speech. The original included ambience/music is local. Automatic voice generation, phoneme lip-sync, forced alignment and media-based Story DNA are later work, not pretend features.
 
