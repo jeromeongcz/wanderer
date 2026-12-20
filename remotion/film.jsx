@@ -4,7 +4,8 @@ import {ThreeCanvas} from '@remotion/three';
 import {AbsoluteFill,Sequence,Audio,useCurrentFrame,useVideoConfig,staticFile} from 'remotion';
 import {StickPerson,Village,Rect,Oval,Poly,Tree,House,Capsule} from '../engine/art.jsx';
 import {actorPose,ease,mix} from '../engine/motion.mjs';
-import {sceneAt} from '../app/shared/domain.mjs';
+import {cameraPose} from '../engine/camera.mjs';
+import {sceneAt,frameRange} from '../app/shared/domain.mjs';
 
 function Room(){
  return <><color attach="background" args={['#d6c5a8']}/><Rect x={0} y={5} w={40} h={12} c="#d6c5a8" z={-2}/><Rect x={0} y={-.58} w={40} h={1.7} c="#9c836a" z={-1}/><Rect x={0} y={-2} w={40} h={2.4} c="#9a8065" z={-1}/><Rect x={0} y={.33} w={40} h={.13} c="#8d735c" z={-.95}/><Rect x={-2.65} y={3.2} w={2.1} h={2} c="#726359" z={-.7}/><Rect x={-2.65} y={3.2} w={1.92} h={1.82} c="#a7bec0" z={-.68}/><Rect x={-2.65} y={3.2} w={.07} h={1.82} c="#726359" z={-.66}/><Rect x={-2.65} y={3.2} w={1.92} h={.07} c="#726359" z={-.66}/><Rect x={2.55} y={1.65} w={1.4} h={2.51} c="#8b7159" z={-.6}/><Oval x={2.06} y={1.5} rx={.06} c="#d3b777" z={-.56}/><Rect x={-4.5} y={1.1} w={1.25} h={.12} c="#6f5a4a" z={-.2}/><Rect x={-4.95} y={.55} w={.12} h={1.1} c="#6f5a4a" z={-.2}/><Rect x={-4.05} y={.55} w={.12} h={1.1} c="#6f5a4a" z={-.2}/></>;
@@ -12,12 +13,8 @@ function Room(){
 function Forest(){return <><color attach="background" args={['#b5cbc0']}/><Rect x={0} y={4.5} w={40} h={12} c="#adc6ba" z={-2}/><Poly points={[[-20,0],[-20,4],[-13,6],[-6,4.5],[0,6],[6,4.5],[14,6],[20,4],[20,0]]} c="#8aa99c" z={-1.9}/>{[-9,-6,-3,1,4,7,10].map((x,i)=><Tree key={i} x={x} y={.58} scale={1+(i%3)*.25} z={-.9+i*.015}/>)}<Rect x={0} y={-.24} w={40} h={1.5} c="#a49b80" z={-.5}/><Rect x={0} y={-2.5} w={40} h={3} c="#7b9881" z={-.5}/></>}
 function School(){return <><color attach="background" args={['#b6c8c9']}/><Rect x={0} y={6} w={40} h={12} c="#b6c8c9" z={-2}/><House x={-3.2} w={6} c="#c1af84" roof="#7e8879"/><House x={3.25} w={6} c="#c1af84" roof="#7e8879"/><Tree x={6.8} y={.5}/><Rect x={0} y={-.2} w={40} h={1.5} c="#9c9c8e" z={-.4}/><Rect x={0} y={-2.3} w={40} h={3} c="#89a295" z={-.4}/></>}
 function Camera({scene,poses,t}){const {camera}=useThree(),{width,height}=useVideoConfig();useLayoutEffect(()=>{
- const xs=poses.map(p=>p.x),lo=Math.min(...xs,0),hi=Math.max(...xs,0),center=(lo+hi)/2;
- const base=Math.max(width/Math.max(5.8,hi-lo+3),height/10.5);
- let x=scene.camera==='track'&&poses.length?(center*.65+poses[0].x*.35):center;
- if(scene.camera==='pan')x+=(ease(t/scene.duration)-.5)*1.4;
- const zoom=base*(scene.camera==='zoom'?1+.12*ease(t/scene.duration):1);
- camera.position.set(x,2.02,12);camera.lookAt(x,2.02,0);camera.zoom=zoom;camera.updateProjectionMatrix();
+ const {x,y,zoom}=cameraPose(scene,t,width,height);
+ camera.position.set(x,y,12);camera.lookAt(x,y,0);camera.zoom=zoom;camera.updateProjectionMatrix();
  },[camera,scene,poses,t,width,height]);return null}
 function Stage({scene,t}){const poses=scene.actors.map(a=>actorPose(a,scene,t));return <>{scene.environment==='room'?<Room/>:scene.environment==='forest'?<Forest/>:scene.environment==='school'?<School/>:<Village/>}<Camera scene={scene} poses={poses} t={t}/>{poses.map((p,i)=><StickPerson key={p.actor.id} poseState={p} z={.7+i*.04}/>)}</>}
 const drops=Array.from({length:65},(_,i)=>({x:(i*73.83)%100,y:(i*41.73)%100,len:20+(i*19)%45,op:.12+(i%4)*.045}));
@@ -31,13 +28,13 @@ function Weather({kind,t}){
 function source(id,urls,render){return id==='builtin'?staticFile('stick/sound.mp3'):urls?.[id]?(render?staticFile(urls[id]):urls[id]):null}
 export function Film({project,mediaUrls={},silent=false,render=false}){
  const frame=useCurrentFrame(),{width,height,fps}=useVideoConfig(),{scene,local}=sceneAt(project,frame);
- const cue=scene.cues.find(c=>local>=c.start&&local<c.start+c.duration),words=cue?.text?.split(/\s+/)??[];
+ const cue=scene.cues.find(c=>{const r=frameRange(sceneAt(project,frame).offset,c.start,c.duration,fps);return frame>=r.from&&frame<r.end}),words=cue?.text?.split(/\s+/)??[];
  const caption=project.captionMode==='off'?'':project.captionMode==='word'&&cue?words[Math.min(words.length-1,Math.floor((local-cue.start)/cue.duration*words.length))]:cue?.text||scene.caption;
  let offset=0;
  const audios=[];
- for(const s of project.scenes){const start=Math.round(offset*fps),end=Math.round((offset+s.duration)*fps),durationInFrames=Math.max(1,end-start);
+ for(const s of project.scenes){const {from:start,durationInFrames}=frameRange(offset,0,s.duration,fps);
   if(s.music&&source(s.music.assetId,mediaUrls,render))audios.push(<Sequence key={'music-'+s.id} from={start} durationInFrames={durationInFrames}><Audio src={source(s.music.assetId,mediaUrls,render)} volume={s.music.volume} loop/></Sequence>);
-  for(const c of s.cues){const url=source(c.assetId,mediaUrls,render);if(url)audios.push(<Sequence key={s.id+c.id} from={Math.round((offset+c.start)*fps)} durationInFrames={Math.max(1,Math.round(c.duration*fps))}><Audio src={url} volume={c.volume}/></Sequence>);}
+  for(const c of s.cues){const url=source(c.assetId,mediaUrls,render),range=frameRange(offset,c.start,c.duration,fps);if(url&&range.durationInFrames)audios.push(<Sequence key={s.id+c.id} from={range.from} durationInFrames={range.durationInFrames}><Audio src={url} volume={c.volume}/></Sequence>);}
   offset+=s.duration;
  }
  return <AbsoluteFill style={{background:'#b3c7c8',fontFamily:'Arial,sans-serif'}}>

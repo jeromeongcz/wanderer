@@ -109,15 +109,20 @@ export function command(bin,args,{cwd,env,input='',signal,timeoutMs=generationMs
     const timeout=AbortSignal.timeout(timeoutMs);
     const stop=signal?AbortSignal.any([signal,timeout]):timeout;
     const child=spawn(bin,args,{cwd,env,signal:stop,shell:false,stdio:['pipe','pipe','pipe']});
-    let out='',err='',oversize=false;
+    let out='',err='',oversize=false,launchError=null,killTimer;
+    const forceStop=()=>{killTimer=setTimeout(()=>{try{child.kill('SIGKILL')}catch{}},4000);killTimer.unref?.()};
+    if(stop.aborted)forceStop();else stop.addEventListener('abort',forceStop,{once:true});
     child.stdout.on('data',buf=>{
       if(out.length+buf.length>2_000_000){oversize=true;child.kill('SIGKILL');return;}
       out+=buf;
     });
     child.stderr.on('data',buf=>{if(err.length<16_000)err+=buf.toString().slice(0,16_000-err.length);});
     child.stdin.on('error',()=>{});
-    child.once('error',error=>reject(timeout.aborted?tooSlow(name):error.code==='ENOENT'?unavailable(`Install ${bin.split('/').at(-1)}, or the ChatGPT desktop app for Codex, then try again.`):unavailable()));
-    child.once('close',code=>code===0&&!oversize?resolve({out,err}):reject(timeout.aborted?tooSlow(name):failure?failure({out,err,code,oversize}):cliFailure(out.slice(0,16_000)+' '+err)));
+    child.once('error',error=>{launchError=error});
+    child.once('close',code=>{clearTimeout(killTimer);stop.removeEventListener('abort',forceStop);
+      if(timeout.aborted)return reject(tooSlow(name));if(signal?.aborted)return reject(unavailable('Request cancelled.'));
+      if(launchError)return reject(unavailable(launchError.code==='ENOENT'?'Install the supported local provider CLI.':'Provider command could not start.'));
+      code===0&&!oversize?resolve({out,err}):reject(failure?failure({out,err,code,oversize}):cliFailure(out.slice(0,16_000)+' '+err));});
     child.stdin.end(input);
   });
 }
@@ -127,9 +132,9 @@ const codexGuards=['-c','approval_policy="never"','-c','sandbox_mode="read-only"
   ...['shell_tool','apps','plugins','hooks','image_generation','multi_agent_v2','browser_use','browser_use_external','in_app_browser','memories']
     .flatMap(feature=>['--disable',feature])];
 
-async function readCodexCatalog(){
+async function readCodexCatalog(parentSignal){
   return inScratch(cwd=>new Promise((resolve,reject)=>{
-    const signal=AbortSignal.timeout(12_000);
+    const timeout=AbortSignal.timeout(12_000), signal=parentSignal?AbortSignal.any([parentSignal,timeout]):timeout;
     const launch=codexLaunch();
     const child=spawn(launch.bin,[...launch.args,...codexGuards,'app-server','--listen','stdio://'],
       {cwd,env:envBase(),signal,shell:false,stdio:['pipe','pipe','ignore']});
@@ -213,11 +218,24 @@ async function sdk(){
   try{return await import('@anthropic-ai/claude-agent-sdk');}
   catch{throw unavailable('Install the optional Claude Agent SDK and sign in with Claude Code on this computer.');}
 }
-async function claudeCatalog(){
+// Capability discovery alone is not proof that requests use a subscription.
+// Refuse unknown, API-key, cloud-platform, and potentially metered organization accounts.
+export function isClaudeSubscription(status){
+ return status?.loggedIn===true&&['claude.ai','oauth'].includes(status.authMethod)&&['pro','max'].includes(String(status.subscriptionType).toLowerCase())&&(!status.apiProvider||status.apiProvider==='firstParty');
+}
+async function verifyClaudeSubscription(cwd,signal){
+ const launch=providerLaunch('claude');
+ const {out}=await command(launch.bin,[...launch.args,'auth','status','--json'],{cwd,env:envBase(),signal,timeoutMs:12000,name:'Claude Code'});
+ let status;try{status=JSON.parse(out)}catch{}
+ if(!isClaudeSubscription(status))throw unavailable('Claude Code must confirm a Pro or Max subscription. Unknown, API-key and metered accounts are not allowed.');
+}
+async function claudeCatalog(signal){
   return inScratch(async cwd=>{
+    await verifyClaudeSubscription(cwd,signal);
     const {query}=await sdk();
     const ac=new AbortController(), timer=setTimeout(()=>ac.abort(),12_000);
-    const stopped=new Promise(resolve=>ac.signal.addEventListener('abort',resolve,{once:true}));
+    const abort=()=>ac.abort();if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});
+    const stopped=ac.signal.aborted?Promise.resolve():new Promise(resolve=>ac.signal.addEventListener('abort',resolve,{once:true}));
     async function* empty(){await stopped;}
     let stream;
     try{
@@ -232,7 +250,7 @@ async function claudeCatalog(){
       }
       return [...exact.values()];
     }catch{throw unavailable('Claude Code could not start capability discovery. Check your local sign-in.');}
-    finally{clearTimeout(timer);ac.abort();try{stream?.close();}catch{/* already closed */}}
+    finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);ac.abort();try{stream?.close();}catch{/* already closed */}}
   });
 }
 export const planTurns=4;
@@ -246,6 +264,7 @@ async function claudeMessage(prompt,images){
 }
 async function claudeRun(loadSdk,search,route,prompt,schema,maxOutput,signal,images=[]){
   return inScratch(async cwd=>{
+    await verifyClaudeSubscription(cwd,signal);
     const {query}=await loadSdk();
     const ac=new AbortController(),hits=new Map();
     const deadline=AbortSignal.timeout(generationMs);
@@ -306,8 +325,8 @@ async function routerRequest(fetcher,path,{body,key,signal}={}){
   }
   try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw fail();}
 }
-async function routerCatalog(fetcher){
-  const data=await routerRequest(fetcher,'/models');
+async function routerCatalog(fetcher,signal){
+  const data=await routerRequest(fetcher,'/models',{signal});
   if(!Array.isArray(data.data))throw unavailable('OpenRouter did not return a model catalog.');
   return data.data.filter(m=>typeof m.id==='string'&&slugPattern.test(m.id)&&isVerifiedPrice(m.pricing,{freeTextVariant:true})&&
     m.architecture?.input_modalities?.includes('text')&&m.architecture?.output_modalities?.includes('text')&&
@@ -318,7 +337,7 @@ async function routerGenerate(fetcher,getKey,route,prompt,schema,maxOutput,signa
   if(!slugPattern.test(route.model)||route.reasoning!=='default')throw invalid('Select a verified OpenRouter Free model and provider-default reasoning.');
   const key=getKey();
   if(!key)throw unavailable('Set OPENROUTER_API_KEY on the local Wanderer server.');
-  const list=await routerCatalog(fetcher);
+  const list=await routerCatalog(fetcher,signal);
   if(!list.some(m=>m.id===route.model))throw unavailable('The selected model is no longer listed as free.');
   const path=route.model.split('/').map(encodeURIComponent).join('/');
   const routes=await routerRequest(fetcher,`/models/${path}/endpoints`,{signal});
@@ -357,7 +376,7 @@ export function createProviders({fetcher=fetch,getKey=()=>process.env.OPENROUTER
     'Claude Code':{catalog:claudeCatalog,generate:(...args)=>claudeRun(loadSdk,false,...args),research:(...args)=>claudeRun(loadSdk,true,...args),
       signIn:()=>{const launch=providerLaunch('claude');return startSignIn(launch.bin,[...launch.args,'auth','login'],'Install Claude Code first (the claude command was not found).');}},
     'OpenRouter Free':{
-      catalog:()=>routerCatalog(fetcher),
+      catalog:signal=>routerCatalog(fetcher,signal),
       connect:async(candidate)=>{
         const key=candidate??getKey();
         if(!key)throw unavailable('Set OPENROUTER_API_KEY on the local Wanderer server.');

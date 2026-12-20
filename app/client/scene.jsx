@@ -2,7 +2,8 @@ import React,{useMemo,useState,useRef} from 'react';
 import {Player} from '@remotion/player';
 import {Film} from '../../remotion/film.jsx';
 import {motions,environments,effects,cameras,colors,makeActor,blankScene,dimensions,framesFor,validateProject,readiness} from '../shared/domain.mjs';
-import {uid,importAudio} from './api.mjs';
+import {uid,importAudio,request} from './api.mjs';
+import {attachRecording} from './workspace-state.mjs';
 import {Icon} from './icons.jsx';
 export function Field({label,children}){return <label className="field"><span>{label}</span>{children}</label>}
 export function NumberField({label,value,onChange,min=0,max=120,step=.1}){return <Field label={label}><input type="number" min={min} max={max} step={step} value={value} onChange={e=>onChange(Number(e.target.value))}/></Field>}
@@ -21,14 +22,14 @@ function ActionCard({action,scene,update,remove}){
  <SelectField label="Motion" value={action.kind} onChange={v=>update({kind:v,...(['walk','run'].includes(v)?{targetX:action.targetX??0}:{})})} options={motions}/>
  <NumberField label="Start (s)" value={action.start} onChange={v=>update({start:v})} max={scene.duration}/>
  <NumberField label="Duration (s)" value={action.duration} onChange={v=>update({duration:v})} min={.05} max={scene.duration}/>
- {movement?<NumberField label="Destination X" value={action.targetX??0} onChange={v=>update({targetX:v})} min={-12} max={12}/>:<NumberField label="Intensity" value={action.intensity??1} onChange={v=>update({intensity:v})} min={0} max={1}/>}
- <SelectField label="Direction" value={action.direction??'right'} onChange={v=>update({direction:v})} options={['left','right']}/>
+ {movement?<NumberField label="Destination X" value={action.targetX??0} onChange={v=>update({targetX:v})} min={-12} max={12}/>:['wave','point','talk','nod','shrug','blink','smile','sad','fear'].includes(action.kind)?<NumberField label="Intensity" value={action.intensity??1} onChange={v=>update({intensity:v})} min={0} max={1}/>:null}
+ {['wave','point','turn'].includes(action.kind)&&<SelectField label="Direction" value={action.direction??'right'} onChange={v=>update({direction:v})} options={['left','right']}/>}
  </div></div>
 }
 export function AudioEditor({scene,change,assets,onRefresh,report}){
  const [uploading,setUploading]=useState(null);
- const update=(id,fields)=>change({cues:scene.cues.map(c=>c.id===id?{...c,...fields}:c)});
- async function upload(file,id){if(!file)return;setUploading(id);try{const a=await importAudio(file);if(id==='music')change({music:{assetId:a.id,volume:.4}});else update(id,{assetId:a.id,envelope:a.envelope});await onRefresh();report('Audio imported. Check its duration before approval.')}catch(e){report(e.message,true)}finally{setUploading(null)}}
+ const update=(id,fields)=>change(s=>({cues:s.cues.map(c=>c.id===id?{...c,...fields}:c)}));
+ async function upload(file,id){if(!file)return;const expected=structuredClone(id==='music'?scene.music:scene.cues.find(c=>c.id===id));setUploading(id);try{const a=await importAudio(file);const applied=change(s=>attachRecording(s,id,expected,a));await onRefresh();report(applied?'Audio imported. Check its duration before approval.':'Audio imported to the library; its original target changed. Attach it manually.')}catch(e){report(e.message,true)}finally{setUploading(null)}}
  return <div className="section-stack"><div className="line"><h3>Speech cues</h3><button className="small" onClick={()=>change({cues:[...scene.cues,{id:uid(),speaker:'narrator',text:'New narration',start:0,duration:Math.min(3,scene.duration),assetId:null,volume:1}]})}>+ Add cue</button></div>
  {scene.cues.map(c=><div className="subcard" key={c.id}><div className="line"><strong>{scene.actors.find(a=>a.id===c.speaker)?.name||'Narrator'}</strong><button className="danger ghost small" onClick={()=>change({cues:scene.cues.filter(x=>x.id!==c.id)})}>Remove</button></div>
  <Field label="Exact dialogue / narration"><textarea value={c.text} rows={2} onChange={e=>update(c.id,{text:e.target.value})}/></Field><div className="form-grid">
@@ -44,8 +45,8 @@ export function AudioEditor({scene,change,assets,onRefresh,report}){
 function Timeline({scene}){const rows=scene.actors.map(a=>({id:a.id,name:a.name,clips:scene.actions.filter(x=>x.subject===a.id).map(x=>({...x,label:x.kind,color:['walk','run'].includes(x.kind)?'motion':'gesture'}))}));rows.push({id:'speech',name:'Speech',clips:scene.cues.map(x=>({...x,label:x.text,color:'speech'}))},{id:'effect',name:'Effects',clips:scene.effect==='none'?[]:[{id:'wx',start:0,duration:scene.duration,label:scene.effect,color:'effect'}]});return <div className="timeline"><div className="line"><h3>Action timeline</h3><small>{scene.duration.toFixed(2)} seconds</small></div><div className="ruler">{Array.from({length:6},(_,i)=><span key={i}>{(scene.duration*i/5).toFixed(1)}s</span>)}</div>{rows.map(row=><div className="track" key={row.id}><b>{row.name}</b><div className="rail">{row.clips.map((c,i)=><span key={c.id} className={'clip '+c.color} title={c.label} style={{left:Math.max(0,100*c.start/scene.duration)+'%',width:Math.max(1,Math.min(100-100*c.start/scene.duration,100*c.duration/scene.duration))+'%',top:3+(i%2)*15}}>{c.label}</span>)}</div></div>)}</div>}
 export function SceneEditor({project,change,assets,onRefresh,report,sceneId,setSceneId,onlyAudio=false,approve,busy,templates=[]}){
  const [tab,setTab]=useState('motion');const scene=project.scenes.find(s=>s.id===sceneId)||project.scenes[0];
- const update=fields=>change({scenes:project.scenes.map(s=>s.id===scene.id?{...s,...fields,approved:false}:s)});
- const updateActor=(id,fields)=>update({actors:scene.actors.map(a=>a.id===id?{...a,...fields}:a)});
+ const update=fields=>change(p=>{const target=p.scenes.find(s=>s.id===scene.id);if(!target)return null;const patch=typeof fields==='function'?fields(target):fields;if(!patch)return null;return {scenes:p.scenes.map(s=>s.id===scene.id?{...s,...patch,approved:false}:s)}});
+ const updateActor=(id,fields)=>update(s=>({actors:s.actors.map(a=>a.id===id?{...a,...fields}:a)}));
  const addScene=()=>{const s=blankScene(uid(),'Scene '+(project.scenes.length+1),9);change({scenes:[...project.scenes,s]});setSceneId(s.id)};
  const selectedTab=onlyAudio?'audio':tab;
  const ready=readiness({...project,scenes:[scene]},assets);

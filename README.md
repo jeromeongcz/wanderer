@@ -25,7 +25,7 @@ The included story has caption-only dialogue: no synthesized or cloned voices ar
 
 ## AI (optional)
 
-Use Settings → AI Providers to discover models, choose default and per-process routes and supported reasoning. Codex uses the signed-in Codex CLI; Claude Code requires its optional official Agent SDK installed locally and a signed-in CLI. OpenRouter Free requires OPENROUTER_API_KEY in the server environment and verifies free model prices before requests. No paid fallback and no copied credentials. No AI call from the renderer. Each AI generation is explicitly confirmed and saved as a candidate; apply it deliberately. Story Discovery manual JSON import works without an AI provider. Claude research exposes only returned search URLs, marked unchecked; source links are not factual verification. Do not deploy the credential-bearing local server to the public internet.
+Use Settings → AI Providers to discover models, choose default and per-process routes and supported reasoning. Codex uses the signed-in Codex CLI; Claude Code requires its optional official Agent SDK installed locally and a locally verified Pro or Max subscription. Unknown or metered account types fail closed. OpenRouter Free requires OPENROUTER_API_KEY in the server environment and verifies free model prices before requests. No paid fallback and no copied credentials. No AI call from the renderer. Each AI generation is explicitly confirmed and saved as a candidate; apply it deliberately. Story Discovery manual JSON import works without an AI provider. Claude research exposes only returned search URLs, marked unchecked; source links are not factual verification. Do not deploy the credential-bearing local server to the public internet.
 
 ## Development
 
@@ -34,9 +34,26 @@ npm test
 npm run build
 npm run benchmark                           # nine-second sample
 npm run benchmark -- --story story.mp4       # six-scene, 60-second benchmark
-node tests/smoke-server.mjs                  # integration test: real render
+node tests/smoke-server.mjs                  # API integration test
+# Set SMOKE_RENDER=1 and SMOKE_OUTPUT to an output MP4 path for an actual queue render.
 ```
 
 Environment variables: WANDERER_STUDIO_PORT, WANDERER_STUDIO_DATA, WANDERER_RENDER_CONCURRENCY (1–4), WANDERER_CHROME_PATH, WANDERER_GL (default swangle), WANDERER_FFMPEG, WANDERER_FFPROBE. For browser test, set SMOKE_CHROME to a compatible Chromium executable, optional SMOKE_SCREENSHOT, SMOKE_EDITOR_SCREENSHOT and SMOKE_MOBILE_SCREENSHOT output filenames. The smoke tests launch temporary loopback servers and isolated workspaces.
 
 See [architecture](docs/ARCHITECTURE.md), [port manifest](docs/PORT-MANIFEST.md) and [progress and limitations](PROGRESS.md). Review Remotion's current licensing terms for your intended production deployment.
+
+### Upgrade, backup and restore
+
+Before upgrading an existing workspace, stop the studio and copy the **entire** workspace directory
+(including the SQLite database, media and exports) to a separate safe location. The v2 schema
+migration retains all old project revisions but creates an unapproved current revision for
+legacy approved projects, because older API clients could bypass review. Reapprove the creative
+plan and each scene after checking the preview. The app refuses a newer unsupported schema
+and prevents a second server from opening the same workspace. Restore by stopping all studio
+processes, keeping the current workspace as a separate backup, then copying the verified backup
+directory into the configured data path. A pre-upgrade backup requires the matching application
+version; do not downgrade against an already-migrated database. A full in-app backup/restore UI
+and cross-platform restore exercise remain future work. See [review fixes](docs/REVIEW-FIXES.md).
+
+Dependencies remain pinned to the tested lockfile. No dependency upgrade or new provider SDK
+installation was attempted; a fresh package audit and upstream license review are release gates.

@@ -19,3 +19,14 @@
 - Story DNA text profiles/manual analysis only; media ingestion/transcription, advanced research evidence review, asset/complete-workspace transfer UI and advanced asset versioning remain future work.
 - Basic camera, procedural environments, action constraints, and a limited movement/gesture vocabulary; no claim of complete production-motion coverage.
 - Draft PR intentionally remains unmerged pending review. No provider keys or large model downloads.
+
+## 2026-12-21 — Full review follow-up
+- Addressed the 9 P1 and 15 P2 findings and the 5 P3 categories with targeted fixes; see
+  [review-fix matrix](docs/REVIEW-FIXES.md) for exact scope and outstanding broader release gates.
+- Safer concurrent saves, scoped candidates, selective acceptance, approval invalidation, quota holds,
+  old-job recovery and cue-safe uploads. New workspace schema retains history, resets legacy approvals
+  and guards concurrent server access. See README for backup and restore.
+- Camera, movement, gesture and speech timing corrections; real measured export validation.
+- 26 tests passed; API smoke + real 9-second output (720×1280, H.264/AAC, 60 FPS, 540 frames,
+  9.003 seconds); delayed-save and character-template browser regressions plus light/mobile checks passed.
+- No merge, provider inference, package upgrades, model downloads, or WanderHub changes.

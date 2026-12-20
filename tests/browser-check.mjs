@@ -28,10 +28,22 @@ try{
  assert.equal(await ev("document.body.innerText.includes('Action timeline')"),true);
  assert.ok(await ev("document.querySelectorAll('canvas').length")>0);
  if(process.env.SMOKE_EDITOR_SCREENSHOT){const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(process.env.SMOKE_EDITOR_SCREENSHOT,Buffer.from(shot.data,'base64'))}
+ await ev("[...document.querySelectorAll('.tabs button')].find(b=>b.textContent==='Characters').click()");await wait(250);
+ await ev("[...document.querySelectorAll('button')].find(b=>b.textContent==='Save character template').click()");await wait(400);
+ assert.equal((await (await fetch(base+'/api/state')).json()).characterTemplates.length,1);
+ await ev("[...document.querySelectorAll('.stepper button')].find(b=>b.innerText.includes('Creative Studio')).click()");await wait(150);
+ const setTitle=val=>ev(`(()=>{let i=[...document.querySelectorAll('label.field')].find(x=>x.textContent.startsWith('Title')).querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,${JSON.stringify(val)});i.dispatchEvent(new Event('input',{bubbles:true}));return i.value})()`);
+ await setTitle('First saved title');
+ await ev("window.originalFetch=window.fetch;window.fetch=async(...args)=>{const response=await window.originalFetch(...args);if(args[1]?.method==='PUT'&&String(args[0]).includes('/projects/'))await new Promise(r=>setTimeout(r,1200));return response}");
+ await ev("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save changes')).click()");await wait(350);await setTitle('New unsaved edit while saving');await wait(1500);
+ assert.equal(await ev("[...document.querySelectorAll('label.field')].find(x=>x.textContent.startsWith('Title')).querySelector('input').value"),'New unsaved edit while saving');
+ assert.equal(await ev("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save changes')).disabled"),false);
+ await ev("window.fetch=window.originalFetch;[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save changes')).click()");await wait(400);
+ assert.equal((await (await fetch(base+'/api/state')).json()).projects[0].title,'New unsaved edit while saving');
  await ev("[...document.querySelectorAll('.nav-list button')].find(b=>b.textContent.includes('Settings')).click()");await wait(200);
  await ev("[...document.querySelectorAll('.segments button')].find(b=>b.textContent==='light').click()");for(let i=0;i<20&&await ev("document.documentElement.dataset.theme")!=='light';i++)await wait(100);assert.equal(await ev("document.documentElement.dataset.theme"),'light');
  await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await wait(300);
  assert.equal(await ev("document.documentElement.scrollWidth <= window.innerWidth + 2"),true);
  if(process.env.SMOKE_MOBILE_SCREENSHOT){const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(process.env.SMOKE_MOBILE_SCREENSHOT,Buffer.from(shot.data,'base64'))}
- assert.deepEqual(errors,[]);console.log('Browser smoke passed: desktop dashboard, project editor/ThreeCanvas, appearance and mobile no overflow.');
+ assert.deepEqual(errors,[]);console.log('Browser smoke passed: desktop dashboard, project editor/ThreeCanvas, template save, delayed save race, appearance and mobile no overflow.');
 }finally{ws?.close();browser.kill('SIGTERM');server.kill('SIGTERM');await wait(500);await rm(temp,{recursive:true,force:true}).catch(()=>{})}

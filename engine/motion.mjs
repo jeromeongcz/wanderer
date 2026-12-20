@@ -18,6 +18,7 @@ function rootFraction(p){ // integrated trapezoidal velocity; smooth ease at bot
 }
 export function locomotion(t,duration,distance,kind='walk',scale=1){
  if(!Number.isFinite(duration)||duration<=0||!Number.isFinite(distance)||!Number.isFinite(scale)||scale<.1)throw Error('Invalid locomotion');
+ if(Math.abs(distance)<1e-6)return {root:0,feet:[idleFoot(0),idleFoot(1)],stride:0,phase:0,running:false,face:1,period:duration};
  const p=clamp(t/duration),dir=distance>=0?1:-1,len=Math.abs(distance)/scale,running=kind==='run',stepMax=running?.87:.56;
  const count=Math.max(2,Math.ceil(len/stepMax)+1);const period=duration/count;
  let root=rootFraction(p)*len;
@@ -42,7 +43,7 @@ export function locomotion(t,duration,distance,kind='walk',scale=1){
  }
  // Reversing changes facing and stride direction, not the character image.
  const stride=envelope(t,duration,Math.min(.32,period)),phase=Math.PI*(t/period-.9);
- return {root:root*dir*scale,feet,stride,phase,running,face:dir,period};
+ return {root:root*dir*scale,feet:dir<0?feet.reverse():feet,stride,phase,running,face:dir,period};
 }
 const gestureKinds=new Set(['wave','point','nod','shrug','talk','blink','smile','sad','fear','idle','sit','stand','turn']);
 export function actorPose(actor,scene,t){
@@ -53,22 +54,22 @@ export function actorPose(actor,scene,t){
    const dist=action.targetX-x;
    if(t>=action.start+action.duration){x=action.targetX;face=Math.sign(dist)||face;continue;}
    const state=locomotion(t-action.start,action.duration,dist,action.kind,actor.scale||1);
-   x+=state.root;movement=state;face=state.face;break;
+   x+=state.root;movement=state;face=mix(face,state.face,ease((t-action.start)/Math.min(.25,action.duration/2)));break;
   }
-  if(action.kind==='turn'&&t>=action.start+action.duration)face=action.direction==='left'?-1:1;
+  if(action.kind==='turn'&&t>=action.start){const dest=action.direction==='left'?-1:1;face=mix(face,dest,ease((t-action.start)/action.duration));}
  }
- const active={wave:0,point:0,nod:0,shrug:0,talk:0,blink:0,smile:0,sad:0,fear:0,sit:0,stand:0,turn:0};
+ const directions={};const active={wave:0,point:0,nod:0,shrug:0,talk:0,blink:0,smile:0,sad:0,fear:0,sit:0,stand:0,turn:0};
  for(const g of a){
   if(!gestureKinds.has(g.kind)||t<g.start||t>=g.start+g.duration)continue;
   const local=t-g.start,weight=envelope(local,g.duration,.22)*(g.intensity??1);
   if(g.kind==='idle')continue;
-  active[g.kind]=Math.max(active[g.kind]||0,weight);
+  if(weight>active[g.kind]){active[g.kind]=weight;directions[g.kind]=g.direction==='left'?-1:1;}
  }
  // A sitting pose persists until a stand action; walking plans cannot overlap it.
  let sitting=0;
  for(const g of a.filter(i=>i.kind==='sit'||i.kind==='stand')){
   if(t<g.start)break;
-  sitting=g.kind==='sit'?ease((t-g.start)/g.duration):1-ease((t-g.start)/g.duration);
+  const target=g.kind==='sit'?1:0;sitting=mix(sitting,target,ease((t-g.start)/g.duration));
  }
  // Mouth opens only for an active dialogue cue; optional animated talk action is a visual-only rehearsal.
  const cue=scene.cues.find(c=>c.speaker===actor.id&&t>=c.start&&t<c.start+c.duration);
@@ -79,5 +80,5 @@ export function actorPose(actor,scene,t){
  }
  const phase=(t+actor.seed*.71)%2.7;
  const blink=Math.max(active.blink*(1-Math.abs(Math.sin(t*8))),Math.max(0,1-Math.abs(phase-1.8)/.105));
- return {x,face,movement,feet:movement?.feet??[idleFoot(0),idleFoot(1)].map(f=>({...f,x:f.x*face})),stride:movement?.stride??0,gait:movement?.phase??0,running:movement?.running??false,blink,gesture:active,sitting,t,actor};
+ return {x,face,movement,feet:movement?.feet??[idleFoot(0),idleFoot(1)],stride:movement?.stride??0,gait:movement?.phase??0,running:movement?.running??false,blink,gesture:active,directions,sitting,t,actor};
 }

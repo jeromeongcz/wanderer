@@ -41,7 +41,7 @@ function Head({x,y,z,t,old=false,talking=false,face=1,nod=0,blink=0,turn=0,emoti
 function Shoe({x,y,z,angle=0,face=1}){return <group position={[x,y-.085,z]} rotation={[0,0,angle]}><Oval x={face*.10} rx={.275} ry={.115} c={C.ink} z={0}/><Oval x={face*.10} y={.012} rx={.238} ry={.083} c="#5d5148" z={.007}/><Rect x={face*.09} y={-.061} w={.38} h={.045} c="#9d8a77" z={.013}/></group>}
 function armPose(shoulder,upperAngle,lowerAngle,len=.55){const elbow=[shoulder[0]+Math.sin(upperAngle)*len,shoulder[1]-Math.cos(upperAngle)*len];const hand=[elbow[0]+Math.sin(lowerAngle)*.49,elbow[1]-Math.cos(lowerAngle)*.49];return {shoulder,elbow,hand}}
 export function StickPerson({poseState,z=.8}){
- const {actor,t,x,face,feet,stride,gait,running,gesture,blink,sitting}=poseState;
+ const {actor,t,x,face,feet,stride,gait,running,gesture,directions={},blink,sitting}=poseState;
  const {old,scale}=actor, p1=feet[0],p2=feet[1],wave=gesture.wave,point=gesture.point,shrug=gesture.shrug,talk=gesture.talk,nod=gesture.nod*.085*Math.sin(t*7)+talk*.042*Math.sin(t*6);
  const breathing=.013*Math.sin(t*3.0+(old?1.8:0));
  const desiredHip=1.55-.075*stride+.045*stride*(1-Math.cos(gait*2))+breathing+(running?.09*stride*Math.max(0,Math.sin(gait*2)):0)-sitting*.55;
@@ -59,17 +59,17 @@ export function StickPerson({poseState,z=.8}){
  const idleL=-.14+.022*Math.sin(t*2.4),idleR=.14+.025*Math.sin(t*2.2+.8);
  const normalL=mix(idleL,counter-.05,stride),normalR=mix(idleR,-counter+.05,stride);
  const wag=.23*Math.sin(t*9.5)+.055*Math.sin(t*19);
- const leftW=face<0?Math.max(wave,point):0,rightW=face>0?Math.max(wave,point):0;
+ const waveDir=directions.wave??(face<0?-1:1),pointDir=directions.point??(face<0?-1:1);const leftW=Math.max(waveDir<0?wave:0,pointDir<0?point:0),rightW=Math.max(waveDir>0?wave:0,pointDir>0?point:0);
  const left=armPose(Lsh,mix(normalL,-2.05+point*.40-shrug*.1,leftW),mix(normalL+mix(-.12,.24,stride)-shrug*.8,-2.88+wag*wave+point*1.1,leftW));
  const right=armPose(Rsh,mix(normalR,2.05-point*.40+shrug*.1,rightW),mix(normalR+mix(.12,.30,stride)+shrug*.8,2.88+wag*wave-point*1.1,rightW));
  const hipL=[-hipSpread,hipY],hipR=[hipSpread,hipY],ankL=[p1.x,p1.y],ankR=[p2.x,p2.y];
- const kneeL=kneeFor(hipL,ankL,.72,.69,face),kneeR=kneeFor(hipR,ankR,.72,.69,face);
+ const kneeL=kneeFor(hipL,ankL,.72,.69,1),kneeR=kneeFor(hipR,ankR,.72,.69,1);
  const head=pose(0,3.35);
 
  return <group position={[x,0,z]} scale={scale}>
  <Oval x={0} y={.04} rx={.74} ry={.13} c="#4b524f" opacity={.28} z={-.015}/>
  <Limb a={hipL} b={kneeL} c={ankL} w={.19} fill={old?'#465653':'#637484'} z={.02}/><Shoe x={ankL[0]} y={ankL[1]} angle={p1.rotation} z={.043} face={face}/>
- <Limb a={left.shoulder} b={left.elbow} c={left.hand} w={.12} fill={C.skin} z={.05}/><Hand x={left.hand[0]} y={left.hand[1]} z={.083} angle={face<0?wave*(.45+wag):0} open={face<0&&wave>.2}/>
+ <Limb a={left.shoulder} b={left.elbow} c={left.hand} w={.12} fill={C.skin} z={.05}/><Hand x={left.hand[0]} y={left.hand[1]} z={.083} angle={waveDir<0?wave*(.45+wag):0} open={waveDir<0&&wave>.2}/>
  <Limb a={hipR} b={kneeR} c={ankR} w={.20} fill={old?'#465653':'#637484'} z={.06}/><Shoe x={ankR[0]} y={ankR[1]} angle={p2.rotation} z={.080} face={face}/>
  <group position={[torsoX,hipY,.10]} rotation={[0,0,bodyS]}><group position={[0,-1.55,0]}>
  <Rect x={0} y={2.54} w={.25} h={.43} c={C.ink} z={.005}/><Rect x={0} y={2.53} w={.19} h={.39} c={C.skin} z={.01}/>
@@ -80,8 +80,8 @@ export function StickPerson({poseState,z=.8}){
  {[1.72,1.93,2.10].map(a=><Oval key={a} x={.02} y={a} rx={.045} c={C.ink} z={.045}/>)}
  {actor.prop!=='bag'?<Rect x={.24} y={2.0} w={.18} h={.20} c={tone} z={.043}/>:<><Capsule a={[-.31,2.43]} b={[.28,1.50]} width={.095} c="#895d4a" z={.042}/><Rect x={.39} y={1.46} w={.45} h={.40} c={C.ink} z={.047}/><Rect x={.39} y={1.46} w={.40} h={.35} c="#b47d62" z={.051}/><Rect x={.39} y={1.55} w={.36} h={.04} c="#8c5848" z={.055}/></>}
  </group></group>
- <Limb a={right.shoulder} b={right.elbow} c={right.hand} w={.125} fill={C.skin} z={.20}/><Hand x={right.hand[0]} y={right.hand[1]} z={.237} angle={face>0?wave*(-.45+wag):0} open={wave>.2&&face>0}/>
- <Head x={head[0]} y={head[1]} z={.29} t={t} old={old} talking={talk} face={face} nod={nod+bodyS} blink={blink} turn={stride} emotion={gesture.smile-gesture.sad-gesture.fear*.5} fear={gesture.fear}/>
+ <Limb a={right.shoulder} b={right.elbow} c={right.hand} w={.125} fill={C.skin} z={.20}/><Hand x={right.hand[0]} y={right.hand[1]} z={.237} angle={waveDir>0?wave*(-.45+wag):0} open={wave>.2&&waveDir>0}/>
+ <Head x={head[0]} y={head[1]} z={.29} t={t} old={old} talking={talk} face={face} nod={nod+bodyS} blink={blink} turn={Math.max(stride,gesture.turn)} emotion={gesture.smile-gesture.sad-gesture.fear*.5} fear={gesture.fear}/>
  </group>
 }
 function House({x,y=.72,w=5.2,h=3.9,z=-.7,c='#afa795',roof='#83665e'}){return <group position={[x,y,z]}>

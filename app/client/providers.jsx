@@ -3,7 +3,7 @@ import {request} from './api.mjs';
 import {processes} from '../shared/domain.mjs';
 import {Field,SelectField} from './scene.jsx';
 const providerIds=['Codex','Claude Code','OpenRouter Free'];
-const notes={Codex:'Installed Codex CLI, signed in with ChatGPT. No API-key billing.','Claude Code':'Supported Claude Agent SDK and locally authorized Claude Code account.','OpenRouter Free':'Only verified free text routes. Set OPENROUTER_API_KEY on the local host.'};
+const notes={Codex:'Installed Codex CLI, signed in with ChatGPT. No API-key billing.','Claude Code':'Supported Claude Agent SDK and a locally verified Claude Pro or Max subscription.','OpenRouter Free':'Only verified free text routes. Set OPENROUTER_API_KEY on the local host.'};
 export function Providers({state,refresh,report}){
  const [routes,setRoutes]=useState(state.routes),[busy,setBusy]=useState(false);
  useEffect(()=>setRoutes(state.routes),[JSON.stringify(state.routes)]);

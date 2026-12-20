@@ -3,7 +3,7 @@ export const motions=['idle','walk','run','turn','wave','point','nod','shrug','t
 export const environments=['village','room','forest','school'];
 export const effects=['none','rain','wind','smoke','fog','water','flicker'];
 export const cameras=['static','track','pan','zoom'];
-export const processes=['discovery','story-dna','creative-plan','script-refinement','scene-direction','character-design','environment-design','motion-direction','audio-direction','review'];
+export const processes=['discovery','creative-plan','script-refinement','scene-direction','character-design','environment-design','motion-direction','audio-direction','review'];
 export const colors=['#d5a64e','#6e9a8e','#849bb8','#be7971','#8d8ba7','#9ba878'];
 export const framesFor=(project)=>Math.max(1,Math.round(project.scenes.reduce((s,x)=>s+x.duration,0)*project.fps));
 export const durationOf=project=>project.scenes.reduce((s,x)=>s+x.duration,0);
@@ -15,6 +15,8 @@ const id=(x,n)=>{if(typeof x!=='string'||!ID.test(x))die('Invalid '+n);return x;
 const enumOf=(x,list,n)=>{if(!list.includes(x))die('Invalid '+n);return x;};
 const arr=(x,n,l)=>{if(!Array.isArray(x)||x.length>l)die('Invalid '+n);return x;};
 const unique=(list,n)=>{if(new Set(list.map(v=>v.id)).size!==list.length)die('Duplicate '+n+' identifier');return list;};
+const obj=(v,n)=>{if(!v||typeof v!=='object'||Array.isArray(v))die('Invalid '+n);return v};
+const minimumMotion={walk:.45,run:.35,turn:.30,sit:.4,stand:.4,wave:.25,point:.2,shrug:.2,nod:.2};
 const hex=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v:colors[0];
 export function makeActor(id0='nico',name='Nico',x=-2.7,old=false,color=colors[0]){
  return {id:id0,name,x,old,color,scale:old?1.105:1,face:old?-1:1,seed:old?2:1,prop:old?'none':'bag'};
@@ -34,34 +36,50 @@ export const sampleProject=()=>{
 };
 const channel=k=>['walk','run','sit','stand','turn'].includes(k)?'lower':['wave','point','shrug'].includes(k)?'upper':['smile','sad','fear'].includes(k)?'expression':k;
 export function validateProject(input){
- if(!input||typeof input!=='object')die('Invalid project');
+ obj(input,'project');
  const scenes=unique(arr(input.scenes,'scenes',60).map((s)=>{
-  const duration=num(s.duration,'scene duration',1,120),actors=unique(arr(s.actors,'actors',8).map((a)=>({
+  obj(s,'scene');const duration=num(s.duration,'scene duration',1,120),actors=unique(arr(s.actors,'actors',8).map((a)=>{obj(a,'actor');if(a.id==='narrator')die('Narrator is a reserved speaker ID');return ({
    id:id(a.id,'actor'),name:str(a.name,'actor name',80),x:num(a.x,'actor x',-12,12),old:a.old===true,color:hex(a.color),scale:num(a.scale??1,'actor scale',.5,1.35),face:a.face===-1?-1:1,seed:num(a.seed??1,'seed',0,999),prop:enumOf(a.prop??'none',['none','bag'],'prop')
-  })),'actor');
+  })}),'actor');
   const actorIds=new Set(actors.map(a=>a.id));
   const actions=unique(arr(s.actions,'actions',160).map(a=>{
-   const kind=enumOf(a.kind,motions,'motion'),start=num(a.start,'action start',0,duration),dur=num(a.duration,'action duration',.05,duration);
+   obj(a,'action');const kind=enumOf(a.kind,motions,'motion'),start=num(a.start,'action start',0,duration),dur=num(a.duration,'action duration',minimumMotion[kind]??.05,duration);
    if(start+dur>duration+.00001)die('Action '+a.id+' exceeds scene duration');if(!actorIds.has(a.subject))die('Action subject is missing');
    return {id:id(a.id,'action'),subject:a.subject,kind,start,duration:dur,intensity:num(a.intensity??1,'action intensity',0,1),direction:a.direction==='left'?'left':'right',...(['walk','run'].includes(kind)?{targetX:num(a.targetX,'target position',-12,12)}:{})};
   }),'action');
   for(let i=0;i<actions.length;i++)for(let j=i+1;j<actions.length;j++){const a=actions[i],b=actions[j];if(a.subject===b.subject&&channel(a.kind)===channel(b.kind)&&a.start<b.start+b.duration-1e-6&&b.start<a.start+a.duration-1e-6)die('Overlapping '+channel(a.kind)+' actions: '+a.id+' and '+b.id);}
-  for(const a of actors){let x=a.x,sat=false;for(const m of actions.filter(r=>r.subject===a.id).sort((r,b)=>r.start-b.start)){if(m.kind==='sit')sat=true;if(m.kind==='stand')sat=false;if(['walk','run'].includes(m.kind)){if(sat)die('Stand before moving '+a.name);if(Math.abs(m.targetX-x)>m.duration*(m.kind==='run'?3.4:1.65)*a.scale+.03)die('Movement too fast for '+a.name+'; lengthen or shorten stride distance');x=m.targetX;}}}
+  for(const a of actors){let x=a.x,sat=false;for(const m of actions.filter(r=>r.subject===a.id).sort((r,b)=>r.start-b.start)){if(m.kind==='sit'){if(sat)die('Already sitting: '+a.name);sat=true}if(m.kind==='stand'){if(!sat)die('Sit before standing '+a.name);sat=false}if(['walk','run'].includes(m.kind)){if(sat)die('Stand before moving '+a.name);if(Math.abs(m.targetX-x)<.06*a.scale)die('Movement needs a destination different from its start');if(Math.abs(m.targetX-x)>m.duration*(m.kind==='run'?3.4:1.65)*a.scale+.03)die('Movement too fast for '+a.name+'; lengthen or shorten stride distance');x=m.targetX;}}}
   const cues=unique(arr(s.cues??[],'cues',100).map(c=>{
-   if(c.speaker!=='narrator'&&!actorIds.has(c.speaker))die('Unknown speaker');
+   obj(c,'speech cue');if(c.speaker!=='narrator'&&!actorIds.has(c.speaker))die('Unknown speaker');
    const st=num(c.start,'cue start',0,duration),d=num(c.duration,'cue duration',.05,duration);if(st+d>duration+.00001)die('Speech cue exceeds scene duration');
    return {id:id(c.id,'cue'),speaker:c.speaker,text:str(c.text,'cue text',3000),start:st,duration:d,assetId:c.assetId?id(c.assetId,'audio asset'):null,volume:num(c.volume??1,'speech volume',0,2),...(Array.isArray(c.envelope)?{envelope:c.envelope.slice(0,2400).map(v=>num(v,'audio envelope',0,1))}:{})};
   }),'cue');
-  for(let i=0;i<cues.length;i++)for(let j=i+1;j<cues.length;j++){const a=cues[i],b=cues[j];if(a.speaker===b.speaker&&a.start<b.start+b.duration-1e-6&&b.start<a.start+a.duration-1e-6)die('Overlapping speech for '+a.speaker);}
+  for(let i=0;i<cues.length;i++)for(let j=i+1;j<cues.length;j++){const a=cues[i],b=cues[j];if(a.start<b.start+b.duration-1e-6&&b.start<a.start+a.duration-1e-6)die('Overlapping speech cues: '+a.id+' and '+b.id+'; schedule one speaker at a time');}
   return {id:id(s.id,'scene'),title:str(s.title,'scene title',120),duration,environment:enumOf(s.environment,environments,'environment'),effect:enumOf(s.effect??'none',effects,'effect'),camera:enumOf(s.camera??'static',cameras,'camera'),actors,actions,cues,caption:str(s.caption??'','caption',3000,true),music:s.music?{assetId:id(s.music.assetId,'music'),volume:num(s.music.volume??.4,'music volume',0,1)}:null,approved:s.approved===true};
  }),'scene');
  if(!scenes.length)die('At least one scene is required');
- const out={title:str(input.title,'title',150),premise:str(input.premise??'','premise',30000,true),script:str(input.script??'','script',60000,true),language:str(input.language??'Tagalog','language',40),genre:str(input.genre??'Drama','genre',60),format:enumOf(input.format,['9:16','16:9','1:1'],'format'),resolution:enumOf(input.resolution,[720,1080],'resolution'),fps:enumOf(input.fps,[30,60],'frame rate'),stage:num(input.stage??0,'stage',0,3),approved:input.approved===true,captionMode:enumOf(input.captionMode??'phrase',['phrase','word','off'],'caption style'),scenes};
+ const out={title:str(input.title,'title',150),premise:str(input.premise??'','premise',30000,true),script:str(input.script??'','script',60000,true),language:str(input.language??'Tagalog','language',40),genre:str(input.genre??'Drama','genre',60),format:enumOf(input.format,['9:16','16:9','1:1'],'format'),resolution:enumOf(input.resolution,[720,1080],'resolution'),fps:enumOf(input.fps,[30,60],'frame rate'),stage:Math.round(num(input.stage??0,'stage',0,3)),approved:input.approved===true,captionMode:enumOf(input.captionMode??'phrase',['phrase','word','off'],'caption style'),scenes};
  if(durationOf(out)>600)die('Maximum total project duration is 600 seconds');
  return out;
 }
 export function dimensions(p){const short=p.resolution,long=Math.round(short*16/9);return p.format==='16:9'?{width:long,height:short}:p.format==='1:1'?{width:short,height:short}:{width:short,height:long};}
-export function sceneAt(project,frame){let offset=0;for(const s of project.scenes){let next=offset+s.duration;if(frame/project.fps<next||s===project.scenes.at(-1))return {scene:s,local:Math.max(0,Math.min(s.duration,frame/project.fps-offset)),offset};offset=next;}}
-export function readiness(project,assets=[]){const warnings=[],blockers=[];const map=new Map(assets.map(a=>[a.id,a])); for(const s of project.scenes){if(!s.actors.length)warnings.push(s.title+': no actors');for(const c of s.cues){if(!c.assetId)warnings.push(s.title+': caption / rehearsal only — '+c.text.slice(0,50));else if(!map.has(c.assetId))blockers.push('Missing audio for '+c.text.slice(0,50));else if(map.get(c.assetId).duration>c.duration+.08)blockers.push('Audio exceeds speaking time: '+c.text.slice(0,50));}if(s.music?.assetId!=='builtin'&&s.music&&!map.has(s.music.assetId))blockers.push('Missing music in '+s.title);}
+export function frameRange(offset,start,duration,fps){const from=Math.round((offset+start)*fps),end=Math.round((offset+start+duration)*fps);return {from,end,durationInFrames:Math.max(0,end-from)}}
+export function sceneAt(project,frame){let offset=0;for(const s of project.scenes){const r=frameRange(offset,0,s.duration,project.fps);if(frame<r.end||s===project.scenes.at(-1))return {scene:s,local:Math.max(0,Math.min(s.duration,(frame-r.from)/project.fps)),offset};offset+=s.duration;}}
+export function readiness(project,assets=[]){
+ const warnings=[],blockers=[],map=new Map(assets.map(a=>[a.id,a]));let offset=0;
+ try{validateProject(project)}catch(e){blockers.push(e.message);return {warnings,blockers}}
+ for(const s of project.scenes){
+  if(!s.actors.length)warnings.push(s.title+': no actors');
+  for(const c of s.cues){
+   const slot=frameRange(offset,c.start,c.duration,project.fps);
+   const words=c.text.trim().split(/\s+/).length;
+   if(slot.durationInFrames===0)blockers.push('Speech cue is shorter than one frame: '+c.text.slice(0,50));
+   if(!c.assetId){warnings.push(s.title+': caption / rehearsal only — '+c.text.slice(0,50));if(words/c.duration>5.5)blockers.push('Narration text exceeds estimated speaking time: '+c.text.slice(0,50))}
+   else if(!map.has(c.assetId))blockers.push('Missing audio for '+c.text.slice(0,50));
+   else {const duration=map.get(c.assetId).duration;if(!Number.isFinite(duration)||Math.ceil(Math.max(0,duration-.001)*project.fps)>slot.durationInFrames)blockers.push('Audio exceeds speaking time: '+c.text.slice(0,50));if(words/c.duration>5.5)warnings.push('Fast speech estimate: '+c.text.slice(0,50));}
+  }
+  if(s.music?.assetId!=='builtin'&&s.music&&!map.has(s.music.assetId))blockers.push('Missing music in '+s.title);
+  offset+=s.duration;
+ }
  return {warnings,blockers};
 }

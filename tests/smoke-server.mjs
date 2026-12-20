@@ -24,7 +24,7 @@ try{
  await api('/discovery/stories',{conversationId:c.id,cardId:imported.cards[0].id});
  await api('/discovery/conversations/'+c.id,undefined,'DELETE');assert.equal((await api('/state')).stories.length,1);
  const profile=await api('/discovery/profiles',{name:'Structure',summary:'Quiet hook, emotional reveal'});
- const updated=await api('/discovery/profiles/'+profile.id,{name:'Structure',summary:'Quiet hook, bittersweet reveal'},'PUT');assert.equal(updated.version,2);assert.equal(updated.history.length,1);
+ const updated=await api('/discovery/profiles/'+profile.id,{name:'Structure',summary:'Quiet hook, bittersweet reveal',docRevision:profile.docRevision},'PUT');assert.equal(updated.version,2);assert.equal(updated.history.length,1);
  await assert.rejects(api('/settings/routes',{default:{provider:'Codex',model:'unverified',reasoning:'default'}},'PUT'),/400/);
  const audio=await readFile('public/stick/sound.mp3');let r=await fetch(base+'/api/assets/audio',{method:'POST',headers:{'x-wanderer-studio':'1','x-file-name':'test.mp3','content-type':'application/octet-stream'},body:audio});
  const asset=await r.json();assert.equal(r.status,201,JSON.stringify(asset));assert.ok(asset.duration>8);assert.ok(asset.envelope.length>0);
