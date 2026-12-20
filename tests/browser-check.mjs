@@ -97,6 +97,23 @@ try{
  assert.equal(await ev("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save changes')).disabled"),false);
  await ev("window.fetch=window.originalFetch;[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save changes')).click()");await wait(400);
  assert.equal((await (await fetch(base+'/api/state')).json()).projects[0].title,'New unsaved edit while saving');
+ // Storyboard is an additional stage with real preview, protected approval and scene generation.
+ await ev("[...document.querySelectorAll('button')].find(b=>b.textContent==='Approve creative plan').click()");await wait(450);
+ assert.deepEqual(await ev("[...document.querySelectorAll('.stepper button')].map(b=>b.innerText).map(x=>x.replace(/^[0-9]+\\s*/,'').trim())").then(xs=>xs.map(x=>['Creative Studio','Storyboard','Scene Production','Audio & Composition','Preview & Export'].find(y=>x.includes(y)))),['Creative Studio','Storyboard','Scene Production','Audio & Composition','Preview & Export']);
+ await ev("[...document.querySelectorAll('.stepper button')].find(b=>b.innerText.includes('Storyboard')).click()");await wait(800);
+ assert.equal(await ev("document.querySelector('.storyboard').innerText.includes('Planned actions')"),true);
+ assert.equal(await ev("document.querySelector('.storyboard').innerText.includes('Narration & dialogue')"),true);
+ assert.ok(await count('.storyboard-preview canvas')>0);
+ await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await wait(200);
+ assert.equal(await ev("document.documentElement.scrollWidth <= window.innerWidth + 2"),true);
+ await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});await wait(200);
+ await ev("[...document.querySelectorAll('button')].find(b=>b.textContent==='Approve storyboard').click()");await wait(500);
+ assert.ok((await (await fetch(base+'/api/state')).json()).projects[0].storyboard);
+ assert.equal(await ev("document.querySelector('.storyboard').innerText.includes('Approved storyboard is the production reference')"),true);
+ await ev("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Open scene production')).click()");await wait(450);
+ assert.equal(await ev("document.querySelector('.scene-generation').innerText.includes('Approved storyboard')"),true);
+ assert.equal(await ev("document.querySelector('.scene-generation button.primary').disabled"),true); // provider not configured
+ await ev("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save changes')).click()");await wait(400);
  await ev("document.querySelector('.nav-list button[aria-label=\"Asset & Motion Library\"]').click()");await wait(700);
  assert.equal(await ev("document.querySelectorAll('.art-style-option').length"),6);
  const previews=new Set();
@@ -114,5 +131,7 @@ try{
  await ev("document.querySelector('.nav-list button[aria-label=\"Create Video\"]').click()");await wait(300);
  assert.equal(await ev("document.querySelector('input[type=radio][value=bold-line]').checked"),true);
  assert.equal(await ev("document.documentElement.scrollWidth <= window.innerWidth + 2"),true);
- assert.deepEqual(errors,[]);console.log('Browser smoke passed: speech cue accordion, collapse/expand all, new cue, editing and upload while collapsed, mobile cue layout, desktop dashboard, six artwork selectors, distinct rendered previews and persistence, project editor/ThreeCanvas, template save, delayed save race, appearance and mobile artwork selector without overflow.');
+ assert.equal(await ev("document.body.innerText.includes('Story premise') && document.body.innerText.includes('Target duration') && document.body.innerText.includes('No Creative Plan AI route configured')"),true);
+ assert.equal(await ev("document.querySelector('form button[type=submit]').disabled"),true);
+ assert.deepEqual(errors,[]);console.log('Browser smoke passed: speech cue accordion, collapse/expand all, new cue, editing and upload while collapsed, mobile cue layout, desktop dashboard, six artwork selectors, distinct rendered previews and persistence, project editor/ThreeCanvas, template save, delayed save race, appearance and mobile artwork selector without overflow, storyboard real preview, approval, generation route guard and mobile layout.');
 }finally{ws?.close();browser.kill('SIGTERM');server.kill('SIGTERM');await wait(500);await rm(temp,{recursive:true,force:true}).catch(()=>{})}

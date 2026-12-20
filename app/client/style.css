@@ -54,3 +54,34 @@
 .speech-recording-name{overflow-wrap:anywhere}
 .speech-cue-actions{display:flex;justify-content:flex-end}
 @media(prefers-reduced-motion:reduce){.speech-cue-chevron{transition:none}}
+
+/* Story development, storyboard and production handoff. */
+.plan-route{min-width:0;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);display:grid;gap:7px;overflow-wrap:anywhere}
+.plan-route p,.storyboard p,.scene-generation p{margin:0}
+.initial-plan-status{border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
+.plan-script{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.research-notes .subcard p{margin:0}
+.storyboard-layout{display:grid;grid-template-columns:minmax(160px,230px) minmax(230px,1fr) minmax(230px,340px);gap:12px;align-items:start}
+.storyboard-layout>*{min-width:0}
+.storyboard-scene{width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) 15px;gap:8px;text-align:left;align-items:center;padding:10px 8px}
+.storyboard-scene.selected{border-color:var(--accent);background:color-mix(in srgb,var(--panel2) 86%,var(--accent))}
+.storyboard-scene>span:nth-child(2){display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.storyboard-scene svg{transform:rotate(-90deg)}
+.storyboard-details .form-grid>div{display:grid;gap:3px;min-width:0}
+.storyboard-details .form-grid b{text-transform:capitalize;overflow-wrap:anywhere}
+.storyboard-cast{display:grid;gap:6px}
+.storyboard-actor{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;padding:8px;min-width:0}
+.storyboard-actor i{width:19px;height:19px;flex-shrink:0;border:1px solid var(--border);border-radius:5px}
+.storyboard-actor div{display:grid;gap:3px;overflow-wrap:anywhere;min-width:0}
+.storyboard-beats{display:grid;gap:7px}
+.storyboard-beats>div{display:grid;gap:4px;border-left:2px solid var(--border);padding:5px 9px;overflow-wrap:anywhere}
+.storyboard-beats small{font-variant-numeric:tabular-nums}
+.storyboard-layout .storyboard-preview .player-wrap{max-width:100%}
+.storyboard-layout .storyboard-info h4{margin:0}
+.scene-generation{min-width:0;overflow-wrap:anywhere}
+@media(max-width:1280px){.storyboard-layout{grid-template-columns:minmax(150px,220px) minmax(0,1fr)}.storyboard-info{grid-column:1/-1}}
+@media(max-width:700px){.storyboard-layout{grid-template-columns:minmax(0,1fr)}.storyboard-info{grid-column:auto}.storyboard-scenes{max-height:300px;overflow-y:auto}}
+.stepper.five-stages{grid-template-columns:repeat(5,minmax(0,1fr))}
+.stepper.five-stages button{min-width:0}
+.stepper.five-stages b{overflow-wrap:anywhere}
+@media(max-width:700px){.stepper.five-stages{grid-template-columns:repeat(2,minmax(0,1fr))}.stepper.five-stages button:last-child{grid-column:1/-1}}

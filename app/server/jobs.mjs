@@ -5,6 +5,7 @@ import {rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {createProviders,safeProviderDetail} from './providers/adapters.mjs';
 import {makeCandidate,candidateChanges} from '../shared/candidates.mjs';
+import {initialPlanSchema,normalizeInitialPlan,normalizeStoryboardScene} from './initial-plan.mjs';
 import {replySchema,planSchema,parseReply,addReply} from './discovery.mjs';
 import {fault} from './store.mjs';
 export const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -62,8 +63,8 @@ export function createJobs({store,dir,providers=createProviders(),renderWorker,c
     store.updateJob(id,{stage:'Checking model and reasoning'});const models=await adapter.catalog(signal);
     if(!models.some(m=>m.id===route.model&&m.reasoning.includes(route.reasoning)))throw fault(400,'The selected model/reasoning is no longer supported');
     if(signal.aborted)throw Error('Cancelled');checkSnapshot(j,p);if(store.pref('limit:'+route.provider,null))throw limited();
-    store.updateJob(id,{stage:'Waiting for '+route.provider});
-    const schema=j.process==='discovery'?replySchema:planSchema,method=p.mode==='research'?'research':'generate';
+    store.updateJob(id,{stage:j.process==='initial-plan'?(p.mode==='research'?'Researching story and planning storyboard':'Developing story and storyboard')+' · '+route.provider:j.process==='storyboard-scene'?'Generating scene from approved storyboard · '+route.provider:'Waiting for '+route.provider});
+    const schema=j.process==='discovery'?replySchema:j.process==='initial-plan'?initialPlanSchema:planSchema,method=p.mode==='research'?'research':'generate';
     if(method==='research'&&(route.provider!=='Claude Code'||!adapter.research))throw fault(400,'Verified research is available only with Claude Code');
     const answer=await adapter[method](route,p.prompt,schema,route.provider==='OpenRouter Free'?6000:null,signal);
     if(signal.aborted)throw Error('Cancelled');
@@ -73,6 +74,14 @@ export function createJobs({store,dir,providers=createProviders(),renderWorker,c
      const links=Array.isArray(answer.sources)?answer.sources.map(x=>x.url||x):[];
      const updated=store.updateDoc('conversations',p.conversationId,c=>{if(c.messages.at(-1)?.id!==p.messageId)throw fault(409,'Conversation changed while AI was running; start a new reply');return addReply(c,parsed,p.mode==='research'?'research':'ai',links)});
      result={conversationId:updated.id,cards:parsed.cards.length};
+    }else if(j.process==='initial-plan'){
+     store.updateJob(id,{stage:'Validating story, cast, scenes and speech'});
+     const proposed=normalizeInitialPlan(p.project,answer.result,p,id,answer.sources??[],store.assets());
+     result={candidate:proposed,changeCount:candidateChanges(p.project,proposed).length,projectId:p.projectId,revision:p.revision,mode:p.mode,targetDuration:p.targetDuration};
+    }else if(j.process==='storyboard-scene'){
+     store.updateJob(id,{stage:'Validating generated scene against storyboard'});
+     const proposed=normalizeStoryboardScene(p.project,answer.result,p.sceneId,store.assets());
+     result={candidate:proposed,changeCount:candidateChanges(p.project,proposed).length,projectId:p.projectId,revision:p.revision,sceneId:p.sceneId};
     }else{
      const raw=typeof answer.result==='string'?JSON.parse(answer.result):answer.result;
      const proposed=makeCandidate(j.process,p.project,raw,p.sceneId);
@@ -80,7 +89,7 @@ export function createJobs({store,dir,providers=createProviders(),renderWorker,c
     }
    }
    if(signal.aborted)throw Error('Cancelled');
-   store.updateJob(id,{state:'completed',stage:'Completed',detail:'Result saved',result,meta,done:1,total:1});
+   store.updateJob(id,{state:'completed',stage:'Completed',detail:j.process==='initial-plan'?'Story plan ready for review':j.process==='storyboard-scene'?'Production scene ready for review':'Result saved',result,meta,done:1,total:1});
   }catch(e){const state=signal.aborted?'cancelled':e?.code==='limit'?'limit':'failed';if(state==='limit'&&j.route)store.setPref('limit:'+j.route.provider,Date.now());store.updateJob(id,{state,stage:state==='cancelled'?'Cancelled':state==='limit'?'Provider limit reached':'Failed',detail:signal.aborted?'Stopped; no approved result overwritten.':safeError(e)});}
  }
  function cancel(id){const j=store.job(id);if(!j)throw fault(404,'Job not found');if(j.state==='queued'||j.state==='paused'){store.updateJob(id,{state:'cancelled',stage:'Cancelled'});pump();return store.job(id)}if(j.state==='running'){const a=active.get(id);if(!a)throw fault(409,'Job cannot be cancelled here');a.controller.abort();store.updateJob(id,{stage:'Cancelling'});return store.job(id)}throw fault(409,'Job already finished');}

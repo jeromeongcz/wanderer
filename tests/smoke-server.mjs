@@ -12,10 +12,16 @@ async function api(path,body,method=body===undefined?'GET':'POST'){const result=
 try{
  for(let i=0;i<60;i++){try{await api('/health');break}catch{if(i===59)throw Error('Server did not start');await delay(100)}}
  const state=await api('/state');assert.equal(state.projects.length,1);assert.equal(state.projects[0].title,'Coming home');
+ await assert.rejects(api('/projects/plan',{project:{title:'Test plan',premise:'A child walks home.',language:'English',artStyle:'bold-line'},mode:'development',targetDuration:9,confirm:true}),/400/);
+ assert.equal((await api('/state')).projects.length,1);
  const template=await api('/templates/characters',{actor:state.projects[0].scenes[0].actors[0]});assert.equal((await api('/state')).characterTemplates[0].id,template.id);await api('/templates/characters/'+template.id,undefined,'DELETE');assert.equal((await api('/state')).characterTemplates.length,0);
  let p=await api('/projects',{project:sampleProject()});p.title='Test story';p=await api('/projects/'+p.id,{project:p,revision:p.revision},'PUT');assert.equal(p.revision,2);
  await assert.rejects(api('/projects/'+p.id,{project:p,revision:1},'PUT'),/409/);
+ await assert.rejects(api('/projects/'+p.id+'/approve',{revision:p.revision,scope:'storyboard'}),/409/);
+ await assert.rejects(api('/projects/'+p.id+'/generate-scene',{revision:p.revision,sceneId:p.scenes[0].id}),/409/);
  p=await api('/projects/'+p.id+'/approve',{revision:p.revision,scope:'creative'});assert.equal(p.approved,true);
+ p=await api('/projects/'+p.id+'/approve',{revision:p.revision,scope:'storyboard'});assert.equal(p.storyboard.scenes[0].id,p.scenes[0].id);
+ await assert.rejects(api('/projects/'+p.id+'/generate-scene',{revision:p.revision,sceneId:p.scenes[0].id}),/400/);
  p=await api('/projects/'+p.id+'/approve',{revision:p.revision,scope:p.scenes[0].id});assert.equal(p.scenes[0].approved,true);
  const c=await api('/discovery/conversations',{title:'Test conversation'});await api('/discovery/conversations/'+c.id+'/message',{message:'A story about rain',manual:true});
  const raw=JSON.stringify({reply:'A premise.',cards:[{title:'Rain',premise:'A boy comes home.',type:'Fiction',genre:'Drama'}]});

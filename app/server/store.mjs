@@ -12,7 +12,7 @@ const activeStates=['running','queued','paused'];
 const docTypes=new Set(['conversations','stories','profiles']);
 const equals=(a,b)=>encode(a)===encode(b);
 const clearApprovals=p=>({...p,approved:false,scenes:p.scenes.map(s=>({...s,approved:false}))});
-const storyKey=p=>[p.title,p.premise,p.script,p.language,p.genre,artStyleOf(p)];
+const storyKey=p=>[p.title,p.premise,p.script,p.language,p.genre,artStyleOf(p),p.initialResearch??null];
 const layoutKey=p=>p.scenes.map(s=>[s.id,s.title,s.duration]);
 const outputKey=p=>[p.format,p.resolution,p.fps,p.captionMode];
 const sceneKey=s=>({...s,approved:false});
@@ -55,12 +55,15 @@ export function createStore(dir,emit=()=>{}){
  function requireProject(id,rev){const p=project(id);if(!p)throw fault(404,'Project not found');if(rev!==p.revision)throw fault(409,'Project changed in another tab. Reload before saving.');return p}
  function persistProject(before,data){const t=now(),next=before.revision+1;const result=run('UPDATE projects SET revision=?,data=?,updated=? WHERE id=? AND revision=?',next,encode(data),t,before.id,before.revision);if(result.changes!==1)throw fault(409,'Project changed. Reload.');run('INSERT INTO project_versions VALUES (?,?,?,?)',before.id,next,encode(data),t);return project(before.id)}
  function createProject(input){
-  const data=clearApprovals(validateProject(input)),id=newId(),t=now();tx(()=>{run('INSERT INTO projects VALUES (?,?,?,?,?)',id,1,encode(data),t,t);run('INSERT INTO project_versions VALUES (?,?,?,?)',id,1,encode(data),t)});emit('workspace');return project(id);
+  const data=clearApprovals(validateProject({...input,storyboard:undefined})),id=newId(),t=now();tx(()=>{run('INSERT INTO projects VALUES (?,?,?,?,?)',id,1,encode(data),t,t);run('INSERT INTO project_versions VALUES (?,?,?,?)',id,1,encode(data),t)});emit('workspace');return project(id);
  }
  function updateProject(id,rev,input){
   const validated=validateProject(input);const p=tx(()=>{
    const before=requireProject(id,rev),storyChanged=!equals(storyKey(before),storyKey(validated)),outputChanged=!equals(outputKey(before),outputKey(validated)),layoutChanged=!equals(layoutKey(before),layoutKey(validated));
    validated.approved=before.approved&&!storyChanged&&!layoutChanged;
+   // Storyboards are approved server-side snapshots, not client-settable approval data.
+   if(before.storyboard&&!storyChanged&&!layoutChanged)validated.storyboard=before.storyboard;
+   else delete validated.storyboard;
    validated.scenes=validated.scenes.map(s=>{const old=before.scenes.find(x=>x.id===s.id);return {...s,approved:!!(old?.approved&&!storyChanged&&!outputChanged&&equals(sceneKey(old),sceneKey(s)))};});
    return persistProject(before,validated);
   });emit('workspace');return p;
@@ -68,7 +71,13 @@ export function createStore(dir,emit=()=>{}){
  function approve(id,rev,scope){
   const result=tx(()=>{const p=requireProject(id,rev),data=validateProject(p);
    if(scope==='creative'){data.approved=true}
-   else{if(!data.approved)throw fault(409,'Approve the creative plan before approving scenes');const s=data.scenes.find(x=>x.id===scope);if(!s)throw fault(404,'Scene not found');const ready=readiness({...data,scenes:[s]},assets());if(ready.blockers.length)throw fault(400,ready.blockers.join('; '));s.approved=true;}
+   else if(scope==='storyboard'){
+    if(!data.approved)throw fault(409,'Approve the creative plan before approving the storyboard');
+    const ready=readiness(data,assets());if(ready.blockers.length)throw fault(400,ready.blockers.join('; '));
+    if(!data.scenes.some(s=>s.actors.length))throw fault(400,'Plan at least one character before approving the storyboard');
+    data.storyboard={sourceRevision:p.revision,scenes:data.scenes.map(s=>({...s,approved:false}))};
+   }
+   else{if(!data.approved)throw fault(409,'Approve the creative plan before approving scenes');if(data.initialResearch&&!data.storyboard)throw fault(409,'Approve the storyboard before approving scenes');const s=data.scenes.find(x=>x.id===scope);if(!s)throw fault(404,'Scene not found');const ready=readiness({...data,scenes:[s]},assets());if(ready.blockers.length)throw fault(400,ready.blockers.join('; '));s.approved=true;}
    return persistProject(p,data);
   });emit('workspace');return result;
  }
@@ -78,6 +87,7 @@ export function createStore(dir,emit=()=>{}){
  }
  const jobRow=r=>r&&{id:r.id,state:r.state,process:r.process,created:r.created,updated:r.updated,...parse(r.data)};
  const job=id=>jobRow(get('SELECT * FROM jobs WHERE id=?',id));
+ const latestInitialPlan=id=>jobRow(get("SELECT * FROM jobs WHERE process='initial-plan' AND json_extract(data,'$.scope.id')=? ORDER BY created DESC,rowid DESC LIMIT 1",id));
  const jobPayload=id=>{const r=get('SELECT payload FROM jobs WHERE id=?',id);return r&&parse(r.payload)};
  const activeJobs=()=>all("SELECT * FROM jobs WHERE state IN ('running','queued','paused') ORDER BY created ASC,id ASC").map(jobRow);
  const jobs=(limit=200,offset=0)=>all("SELECT * FROM jobs WHERE state NOT IN ('running','queued','paused') ORDER BY created DESC,id DESC LIMIT ? OFFSET ?",limit,offset).map(jobRow);
@@ -117,7 +127,7 @@ export function createStore(dir,emit=()=>{}){
  return {db,project,createProject,updateProject,approve,projects:()=>all('SELECT * FROM projects ORDER BY updated DESC').map(projectRow),
   versions:id=>all('SELECT revision,created FROM project_versions WHERE project_id=? ORDER BY revision DESC',id),
   version:(id,rev)=>{const r=get('SELECT revision,created,data FROM project_versions WHERE project_id=? AND revision=?',id,rev);return r&&{...r,data:parse(r.data)}},
-  deleteProject(id){run('DELETE FROM projects WHERE id=?',id);emit('workspace')},pref,setPref,job,jobPayload,jobs:visibleJobs,jobHistory:jobs,jobCount,failedUploads:()=>all("SELECT * FROM jobs WHERE process='upload' AND state IN ('interrupted','failed','cancelled')").map(jobRow),activeJobs,createJob,updateJob,notice,
+  deleteProject(id){run('DELETE FROM projects WHERE id=?',id);emit('workspace')},pref,setPref,job,jobPayload,latestInitialPlan,jobs:visibleJobs,jobHistory:jobs,jobCount,failedUploads:()=>all("SELECT * FROM jobs WHERE process='upload' AND state IN ('interrupted','failed','cancelled')").map(jobRow),activeJobs,createJob,updateJob,notice,
   notices:()=>all('SELECT * FROM notices ORDER BY created DESC LIMIT 200').map(r=>({...parse(r.data),seen:!!r.seen})),
   unreadCount:()=>get('SELECT count(*) AS n FROM notices WHERE seen=0').n,
   readNotice(id){id?run('UPDATE notices SET seen=1 WHERE id=?',id):run('UPDATE notices SET seen=1');emit('activity')},

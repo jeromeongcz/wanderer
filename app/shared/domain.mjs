@@ -1,3 +1,4 @@
+import {normalizeInitialResearch} from './planning.mjs';
 import {artStyleIds,artStyleOf,DEFAULT_ART_STYLE,LEGACY_ART_STYLE} from './art-styles.mjs';
 export const ID=/^[a-zA-Z0-9_-]{1,80}$/;
 export const motions=['idle','walk','run','turn','wave','point','nod','shrug','talk','blink','smile','sad','fear','sit','stand'];
@@ -59,7 +60,13 @@ export function validateProject(input){
   return {id:id(s.id,'scene'),title:str(s.title,'scene title',120),duration,environment:enumOf(s.environment,environments,'environment'),effect:enumOf(s.effect??'none',effects,'effect'),camera:enumOf(s.camera??'static',cameras,'camera'),actors,actions,cues,caption:str(s.caption??'','caption',3000,true),music:s.music?{assetId:id(s.music.assetId,'music'),volume:num(s.music.volume??.4,'music volume',0,1)}:null,approved:s.approved===true};
  }),'scene');
  if(!scenes.length)die('At least one scene is required');
- const out={title:str(input.title,'title',150),premise:str(input.premise??'','premise',30000,true),script:str(input.script??'','script',60000,true),language:str(input.language??'Tagalog','language',40),genre:str(input.genre??'Drama','genre',60),artStyle:enumOf(artStyleOf(input),artStyleIds,'artwork style'),format:enumOf(input.format,['9:16','16:9','1:1'],'format'),resolution:enumOf(input.resolution,[720,1080],'resolution'),fps:enumOf(input.fps,[30,60],'frame rate'),stage:Math.round(num(input.stage??0,'stage',0,3)),approved:input.approved===true,captionMode:enumOf(input.captionMode??'phrase',['phrase','word','off'],'caption style'),scenes};
+ const out={title:str(input.title,'title',150),premise:str(input.premise??'','premise',30000,true),script:str(input.script??'','script',60000,true),language:str(input.language??'Tagalog','language',40),genre:str(input.genre??'Drama','genre',60),artStyle:enumOf(artStyleOf(input),artStyleIds,'artwork style'),format:enumOf(input.format,['9:16','16:9','1:1'],'format'),resolution:enumOf(input.resolution,[720,1080],'resolution'),fps:enumOf(input.fps,[30,60],'frame rate'),stage:Math.round(num(input.stage??0,'stage',0,4)),approved:input.approved===true,captionMode:enumOf(input.captionMode??'phrase',['phrase','word','off'],'caption style'),scenes};
+ if(input.initialResearch!=null)try{out.initialResearch=normalizeInitialResearch(input.initialResearch)}catch(e){die(e.message)}
+ if(input.storyboard!=null){
+  const b=obj(input.storyboard,'storyboard'),sourceRevision=num(b.sourceRevision,'storyboard revision',1,Number.MAX_SAFE_INTEGER);
+  const base=validateProject({...out,scenes:b.scenes,initialResearch:undefined,storyboard:undefined});
+  out.storyboard={sourceRevision,scenes:base.scenes.map(s=>({...s,approved:false}))};
+ }
  if(durationOf(out)>600)die('Maximum total project duration is 600 seconds');
  return out;
 }
