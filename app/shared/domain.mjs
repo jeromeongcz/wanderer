@@ -1,3 +1,4 @@
+import {artStyleIds,artStyleOf,DEFAULT_ART_STYLE,LEGACY_ART_STYLE} from './art-styles.mjs';
 export const ID=/^[a-zA-Z0-9_-]{1,80}$/;
 export const motions=['idle','walk','run','turn','wave','point','nod','shrug','talk','blink','smile','sad','fear','sit','stand'];
 export const environments=['village','room','forest','school'];
@@ -25,10 +26,10 @@ export function blankScene(id0='scene1',title='Scene 1',duration=9){
  return {id:id0,title,duration,environment:'village',effect:'none',camera:'static',actors:[makeActor()],actions:[],cues:[],caption:'',music:null,approved:false};
 }
 export function makeProject(title='Untitled story'){
- return {title,premise:'',script:'',language:'Tagalog',genre:'Drama',format:'9:16',resolution:720,fps:60,stage:0,approved:false,captionMode:'phrase',scenes:[blankScene()]};
+ return {title,premise:'',script:'',language:'Tagalog',genre:'Drama',artStyle:DEFAULT_ART_STYLE,format:'9:16',resolution:720,fps:60,stage:0,approved:false,captionMode:'phrase',scenes:[blankScene()]};
 }
 export const sampleProject=()=>{
- const p=makeProject('Coming home');
+ const p=makeProject('Coming home');p.artStyle=LEGACY_ART_STYLE;
  p.premise='A boy comes home in the rain, and his father greets him.';p.script='Umuwi si Nico sa gitna ng ulan. Kumaway siya kay Tatay. “Tay, nandito na po ako!” “Halika, anak.”';
  p.scenes=[{...blankScene('home','Coming home',9),effect:'rain',camera:'track',caption:'',actors:[makeActor(),makeActor('father','Tatay',2.85,true,colors[1])],
   actions:[{id:'walk',subject:'nico',kind:'walk',start:0,duration:3.46,targetX:.64,intensity:1,direction:'right'},{id:'wave1',subject:'nico',kind:'wave',start:3.52,duration:1.76,intensity:1,direction:'right'},{id:'wave2',subject:'father',kind:'wave',start:4.34,duration:1.33,intensity:1,direction:'left'}],
@@ -58,7 +59,7 @@ export function validateProject(input){
   return {id:id(s.id,'scene'),title:str(s.title,'scene title',120),duration,environment:enumOf(s.environment,environments,'environment'),effect:enumOf(s.effect??'none',effects,'effect'),camera:enumOf(s.camera??'static',cameras,'camera'),actors,actions,cues,caption:str(s.caption??'','caption',3000,true),music:s.music?{assetId:id(s.music.assetId,'music'),volume:num(s.music.volume??.4,'music volume',0,1)}:null,approved:s.approved===true};
  }),'scene');
  if(!scenes.length)die('At least one scene is required');
- const out={title:str(input.title,'title',150),premise:str(input.premise??'','premise',30000,true),script:str(input.script??'','script',60000,true),language:str(input.language??'Tagalog','language',40),genre:str(input.genre??'Drama','genre',60),format:enumOf(input.format,['9:16','16:9','1:1'],'format'),resolution:enumOf(input.resolution,[720,1080],'resolution'),fps:enumOf(input.fps,[30,60],'frame rate'),stage:Math.round(num(input.stage??0,'stage',0,3)),approved:input.approved===true,captionMode:enumOf(input.captionMode??'phrase',['phrase','word','off'],'caption style'),scenes};
+ const out={title:str(input.title,'title',150),premise:str(input.premise??'','premise',30000,true),script:str(input.script??'','script',60000,true),language:str(input.language??'Tagalog','language',40),genre:str(input.genre??'Drama','genre',60),artStyle:enumOf(artStyleOf(input),artStyleIds,'artwork style'),format:enumOf(input.format,['9:16','16:9','1:1'],'format'),resolution:enumOf(input.resolution,[720,1080],'resolution'),fps:enumOf(input.fps,[30,60],'frame rate'),stage:Math.round(num(input.stage??0,'stage',0,3)),approved:input.approved===true,captionMode:enumOf(input.captionMode??'phrase',['phrase','word','off'],'caption style'),scenes};
  if(durationOf(out)>600)die('Maximum total project duration is 600 seconds');
  return out;
 }

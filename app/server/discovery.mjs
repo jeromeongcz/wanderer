@@ -1,3 +1,4 @@
+import {artStyleOf,artStyleInfo} from '../shared/art-styles.mjs';
 import {newId,fault} from './store.mjs';
 export const storyTypes=['Fiction','Fact-based','Folklore','Adaptation'];
 const text=(v,max=3000)=>typeof v==='string'?v.trim().slice(0,max):'';
@@ -26,9 +27,9 @@ export const planSchema={type:'object',additionalProperties:false,required:['tit
 // Keep input JSON complete; reject huge scopes rather than silently cut off scenes.
 export function creativePrompt(project,scope='creative-plan',instruction=''){
  const scenes=project.scenes.map(s=>({...s,cues:s.cues.map(({envelope,assetId,volume,...c})=>c),music:undefined,approved:undefined}));
- const input={title:project.title,premise:project.premise,script:project.script,genre:project.genre,scenes};
+ const input={title:project.title,premise:project.premise,script:project.script,genre:project.genre,artStyle:artStyleOf(project),scenes};
  const packed=JSON.stringify(input);
  if(packed.length>120000)throw fault(400,'This creative scope is too large. Select one scene or shorten the script; no scene context was sent.');
  const scopeHelp={'environment-design':'Only environment, effect and camera are applied.','character-design':'Only appearance fields of existing cast IDs are applied.','motion-direction':'Only actions are applied.','audio-direction':'Only speech cues are applied; preserve cue IDs.','script-refinement':'Only title, premise and script are applied.'};
- return 'Create an ORIGINAL story-driven animation plan for Wanderer. Enhanced stickman, flat artwork, narrative first. Use only named motion presets idle, walk, run, turn, wave, point, nod, shrug, talk, blink, smile, sad, fear, sit, stand. Absolute seconds within each scene: all action/cue ends <= scene duration; avoid overlapping speech and same body channel. Actor coordinates within ±5; walking distance <=1.65*duration*scale, running <=3.4*duration*scale. Give actual speaker dialogue and narrator cues, seconds long enough for words; language '+project.language+'. Preserve existing scene, actor and cue identifiers. Never invent audio assets, source links or executable code. Scope '+scope+'. '+(scopeHelp[scope]||'Preserve unaffected scenes.')+' Instruction '+instruction.slice(0,4000)+'. Input: '+packed+'\nSchema: '+JSON.stringify(planSchema);
+ return 'Create an ORIGINAL story-driven animation plan for Wanderer. Enhanced stickman, flat artwork, narrative first. Artwork preset: '+artStyleInfo(project).label+'. '+artStyleInfo(project).prompt+' The artwork preset is selected by the user; do not change it. Use only named motion presets idle, walk, run, turn, wave, point, nod, shrug, talk, blink, smile, sad, fear, sit, stand. Absolute seconds within each scene: all action/cue ends <= scene duration; avoid overlapping speech and same body channel. Actor coordinates within ±5; walking distance <=1.65*duration*scale, running <=3.4*duration*scale. Give actual speaker dialogue and narrator cues, seconds long enough for words; language '+project.language+'. Preserve existing scene, actor and cue identifiers. Never invent audio assets, source links or executable code. Scope '+scope+'. '+(scopeHelp[scope]||'Preserve unaffected scenes.')+' Instruction '+instruction.slice(0,4000)+'. Input: '+packed+'\nSchema: '+JSON.stringify(planSchema);
 }

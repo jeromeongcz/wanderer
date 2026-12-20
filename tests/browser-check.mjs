@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
+import {artStyleIds} from '../app/shared/art-styles.mjs';
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),temp=await mkdtemp(join(tmpdir(),'wanderer-browser-'));
 const chrome=process.env.SMOKE_CHROME;if(!chrome||!existsSync(chrome))throw Error('Set SMOKE_CHROME to a compatible Chromium executable');
 const port=4322,debug=9227,base='http://127.0.0.1:'+port;
@@ -24,8 +25,18 @@ try{
  if(process.env.SMOKE_SCREENSHOT){const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(process.env.SMOKE_SCREENSHOT,Buffer.from(shot.data,'base64'))}
  await ev("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Open').click()");await wait(700);
  assert.equal(await ev("document.body.innerText.includes('Creative Studio')"),true);
+ assert.equal(await ev("document.querySelector('input[type=radio][value=soft-illustration]').checked"),true);
+ assert.equal(await ev("document.querySelectorAll('.art-style-option').length"),6);
+ assert.equal(await ev("[...document.querySelectorAll('.art-style-option img')].every(i=>i.complete&&i.naturalWidth>0)"),true);
+ for(const style of artStyleIds){await ev(`document.querySelector('input[type=radio][value=${style}]').click()`);await wait(80);assert.equal(await ev(`document.querySelector('input[type=radio][value=${style}]').checked`),true)}
+ await ev("document.querySelector('input[type=radio][value=bold-line]').click()");await wait(150);
+ assert.equal(await ev("document.querySelector('input[type=radio][value=bold-line]').checked"),true);
+ await ev("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save changes')).click()");await wait(350);
+ assert.equal((await (await fetch(base+'/api/state')).json()).projects[0].artStyle,'bold-line');
+
  await ev("[...document.querySelectorAll('.stepper button')].find(b=>b.innerText.includes('Scene Production')).click()");await wait(1400);
  assert.equal(await ev("document.body.innerText.includes('Action timeline')"),true);
+ assert.equal(await ev("document.body.innerText.includes('Bold Line Stickman')"),true);
  assert.ok(await ev("document.querySelectorAll('canvas').length")>0);
  if(process.env.SMOKE_EDITOR_SCREENSHOT){const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(process.env.SMOKE_EDITOR_SCREENSHOT,Buffer.from(shot.data,'base64'))}
  await ev("[...document.querySelectorAll('.tabs button')].find(b=>b.textContent==='Characters').click()");await wait(250);
@@ -40,10 +51,22 @@ try{
  assert.equal(await ev("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save changes')).disabled"),false);
  await ev("window.fetch=window.originalFetch;[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save changes')).click()");await wait(400);
  assert.equal((await (await fetch(base+'/api/state')).json()).projects[0].title,'New unsaved edit while saving');
+ await ev("document.querySelector('.nav-list button[aria-label=\"Asset & Motion Library\"]').click()");await wait(700);
+ assert.equal(await ev("document.querySelectorAll('.art-style-option').length"),6);
+ const previews=new Set();
+ for(const style of artStyleIds){
+  await ev(`document.querySelector('input[type=radio][value=${style}]').click()`);await wait(500);
+  assert.equal(await ev(`document.querySelector('input[type=radio][value=${style}]').checked`),true);
+  const png=await ev("document.querySelector('.player-wrap canvas')?.toDataURL('image/png')");assert.ok(png?.startsWith('data:image/png'));previews.add(png);
+ }
+ assert.equal(previews.size,6);
  await ev("[...document.querySelectorAll('.nav-list button')].find(b=>b.textContent.includes('Settings')).click()");await wait(200);
  await ev("[...document.querySelectorAll('.segments button')].find(b=>b.textContent==='light').click()");for(let i=0;i<20&&await ev("document.documentElement.dataset.theme")!=='light';i++)await wait(100);assert.equal(await ev("document.documentElement.dataset.theme"),'light');
  await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await wait(300);
  assert.equal(await ev("document.documentElement.scrollWidth <= window.innerWidth + 2"),true);
  if(process.env.SMOKE_MOBILE_SCREENSHOT){const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(process.env.SMOKE_MOBILE_SCREENSHOT,Buffer.from(shot.data,'base64'))}
- assert.deepEqual(errors,[]);console.log('Browser smoke passed: desktop dashboard, project editor/ThreeCanvas, template save, delayed save race, appearance and mobile no overflow.');
+ await ev("document.querySelector('.nav-list button[aria-label=\"Create Video\"]').click()");await wait(300);
+ assert.equal(await ev("document.querySelector('input[type=radio][value=bold-line]').checked"),true);
+ assert.equal(await ev("document.documentElement.scrollWidth <= window.innerWidth + 2"),true);
+ assert.deepEqual(errors,[]);console.log('Browser smoke passed: desktop dashboard, six artwork selectors, distinct rendered previews and persistence, project editor/ThreeCanvas, template save, delayed save race, appearance and mobile artwork selector without overflow.');
 }finally{ws?.close();browser.kill('SIGTERM');server.kill('SIGTERM');await wait(500);await rm(temp,{recursive:true,force:true}).catch(()=>{})}

@@ -1,3 +1,4 @@
+import {artStyleOf} from '../shared/art-styles.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID} from 'node:crypto';
 import {mkdirSync} from 'node:fs';
@@ -11,7 +12,7 @@ const activeStates=['running','queued','paused'];
 const docTypes=new Set(['conversations','stories','profiles']);
 const equals=(a,b)=>encode(a)===encode(b);
 const clearApprovals=p=>({...p,approved:false,scenes:p.scenes.map(s=>({...s,approved:false}))});
-const storyKey=p=>[p.title,p.premise,p.script,p.language,p.genre];
+const storyKey=p=>[p.title,p.premise,p.script,p.language,p.genre,artStyleOf(p)];
 const layoutKey=p=>p.scenes.map(s=>[s.id,s.title,s.duration]);
 const outputKey=p=>[p.format,p.resolution,p.fps,p.captionMode];
 const sceneKey=s=>({...s,approved:false});
@@ -49,7 +50,7 @@ export function createStore(dir,emit=()=>{}){
  });
  const pref=(k,fallback)=>{const r=get('SELECT value FROM preferences WHERE key=?',k);return r?parse(r.value):fallback;};
  const setPref=(k,v,area=k.startsWith('limit:')?'activity':'workspace')=>{run('INSERT OR REPLACE INTO preferences VALUES (?,?)',k,encode(v));emit(area);return v;};
- const projectRow=r=>r&&({id:r.id,revision:r.revision,created:r.created,updated:r.updated,...parse(r.data)});
+ const projectRow=r=>{if(!r)return r;const data=parse(r.data);return {id:r.id,revision:r.revision,created:r.created,updated:r.updated,...data,artStyle:artStyleOf(data)}};
  const project=id=>projectRow(get('SELECT * FROM projects WHERE id=?',id));
  function requireProject(id,rev){const p=project(id);if(!p)throw fault(404,'Project not found');if(rev!==p.revision)throw fault(409,'Project changed in another tab. Reload before saving.');return p}
  function persistProject(before,data){const t=now(),next=before.revision+1;const result=run('UPDATE projects SET revision=?,data=?,updated=? WHERE id=? AND revision=?',next,encode(data),t,before.id,before.revision);if(result.changes!==1)throw fault(409,'Project changed. Reload.');run('INSERT INTO project_versions VALUES (?,?,?,?)',before.id,next,encode(data),t);return project(before.id)}

@@ -1,15 +1,22 @@
-import React,{useMemo,useLayoutEffect} from 'react';
+import React,{useMemo,useLayoutEffect,createContext,useContext} from 'react';
 import * as THREE from 'three';
 import {useThree} from '@react-three/fiber';
 import {ThreeCanvas} from '@remotion/three';
-import {kneeFor,mix} from './motion.mjs';
+import {rigPose} from './rig.mjs';
+import {defaultTreatment,sketchRadius} from './art-treatment.mjs';
+export const ArtworkTreatmentContext=createContext(defaultTreatment);
+export const useArtworkTreatment=()=>useContext(ArtworkTreatmentContext);
+export function Sky({c}){const art=useArtworkTreatment();return <color attach="background" args={[art.color(c)]}/>}
+
 const C={ink:'#453630',skin:'#ebbb91',boy:'#d5a64e',pants:'#485865',father:'#6e9a8e',shoe:'#483c37'};
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 const mod=(n,m)=>((n%m)+m)%m;
-function Oval({x=0,y=0,z=0,rx=1,ry=rx,c,angle=0,opacity=1}){return <mesh position={[x,y,z]} scale={[rx,ry,1]} rotation={[0,0,angle]}><circleGeometry args={[1,32]}/><meshBasicMaterial color={c} transparent={opacity<1} opacity={opacity} depthWrite={opacity===1}/></mesh>}
-function Rect({x=0,y=0,z=0,w,h,c,r=0,opacity=1}){return <mesh position={[x,y,z]} rotation={[0,0,r]}><planeGeometry args={[w,h]}/><meshBasicMaterial color={c} transparent={opacity<1} opacity={opacity} depthWrite={opacity===1} side={THREE.DoubleSide}/></mesh>}
-function Poly({points,c,z=0}){const g=useMemo(()=>{let s=new THREE.Shape();points.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();return new THREE.ShapeGeometry(s)},[JSON.stringify(points)]);return <mesh position={[0,0,z]} geometry={g}><meshBasicMaterial color={c} side={THREE.DoubleSide}/></mesh>}
-function Path({cmd,c,z=0}){const g=useMemo(()=>{const s=new THREE.Shape();for(const v of cmd){const [type,...a]=v;if(type==='M')s.moveTo(...a);else if(type==='L')s.lineTo(...a);else if(type==='Q')s.quadraticCurveTo(...a);else if(type==='C')s.bezierCurveTo(...a);else s.closePath()}return new THREE.ShapeGeometry(s)},[JSON.stringify(cmd)]);return <mesh geometry={g} position={[0,0,z]}><meshBasicMaterial color={c} side={THREE.DoubleSide}/></mesh>}
+function Oval({x=0,y=0,z=0,rx=1,ry=rx,c,angle=0,opacity=1}){const art=useArtworkTreatment(),rough=art.rough&&Math.min(rx,ry)>.16;
+ const shape=useMemo(()=>{if(!rough)return null;const s=new THREE.Shape();for(let i=0;i<64;i++){const a=i/64*Math.PI*2,r=sketchRadius(i,64),x=Math.cos(a)*r,y=Math.sin(a)*r;i?s.lineTo(x,y):s.moveTo(x,y)}s.closePath();return s},[rough]);
+ return <mesh position={[x,y,z]} scale={[rx,ry,1]} rotation={[0,0,angle]}>{shape?<shapeGeometry args={[shape]}/>:<circleGeometry args={[1,32]}/>}<meshBasicMaterial color={art.color(c)} transparent={opacity<1} opacity={opacity} depthWrite={opacity===1}/></mesh>}
+function Rect({x=0,y=0,z=0,w,h,c,r=0,opacity=1}){const art=useArtworkTreatment();return <mesh position={[x,y,z]} rotation={[0,0,r]}><planeGeometry args={[w,h]}/><meshBasicMaterial color={art.color(c)} transparent={opacity<1} opacity={opacity} depthWrite={opacity===1} side={THREE.DoubleSide}/></mesh>}
+function Poly({points,c,z=0}){const g=useMemo(()=>{let s=new THREE.Shape();points.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();return new THREE.ShapeGeometry(s)},[JSON.stringify(points)]);const art=useArtworkTreatment();return <mesh position={[0,0,z]} geometry={g}><meshBasicMaterial color={art.color(c)} side={THREE.DoubleSide}/></mesh>}
+function Path({cmd,c,z=0}){const g=useMemo(()=>{const s=new THREE.Shape();for(const v of cmd){const [type,...a]=v;if(type==='M')s.moveTo(...a);else if(type==='L')s.lineTo(...a);else if(type==='Q')s.quadraticCurveTo(...a);else if(type==='C')s.bezierCurveTo(...a);else s.closePath()}return new THREE.ShapeGeometry(s)},[JSON.stringify(cmd)]);const art=useArtworkTreatment();return <mesh geometry={g} position={[0,0,z]}><meshBasicMaterial color={art.color(c)} side={THREE.DoubleSide}/></mesh>}
 function Capsule({a,b,width,c,z=0}){const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy),rot=Math.atan2(dy,dx);return <group><Rect x={(a[0]+b[0])/2} y={(a[1]+b[1])/2} z={z} w={d} h={width} c={c} r={rot}/><Oval x={a[0]} y={a[1]} z={z+.002} rx={width/2} c={c}/><Oval x={b[0]} y={b[1]} z={z+.003} rx={width/2} c={c}/></group>}
 function OutlinedBone({a,b,w,c,z}){return <><Capsule a={a} b={b} width={w+.055} c={C.ink} z={z}/><Capsule a={a} b={b} width={w} c={c} z={z+.008}/></>}
 function Limb({a,b,c,w,fill,z}){return <><OutlinedBone a={a} b={b} w={w} c={fill} z={z}/><OutlinedBone a={b} b={c} w={w*.88} c={fill} z={z+.012}/></>}
@@ -39,33 +46,8 @@ function Head({x,y,z,t,old=false,talking=false,face=1,nod=0,blink=0,turn=0,emoti
  </group>
 }
 function Shoe({x,y,z,angle=0,face=1}){return <group position={[x,y-.085,z]} rotation={[0,0,angle]}><Oval x={face*.10} rx={.275} ry={.115} c={C.ink} z={0}/><Oval x={face*.10} y={.012} rx={.238} ry={.083} c="#5d5148" z={.007}/><Rect x={face*.09} y={-.061} w={.38} h={.045} c="#9d8a77" z={.013}/></group>}
-function armPose(shoulder,upperAngle,lowerAngle,len=.55){const elbow=[shoulder[0]+Math.sin(upperAngle)*len,shoulder[1]-Math.cos(upperAngle)*len];const hand=[elbow[0]+Math.sin(lowerAngle)*.49,elbow[1]-Math.cos(lowerAngle)*.49];return {shoulder,elbow,hand}}
 export function StickPerson({poseState,z=.8}){
- const {actor,t,x,face,feet,stride,gait,running,gesture,directions={},blink,sitting}=poseState;
- const {old,scale}=actor, p1=feet[0],p2=feet[1],wave=gesture.wave,point=gesture.point,shrug=gesture.shrug,talk=gesture.talk,nod=gesture.nod*.085*Math.sin(t*7)+talk*.042*Math.sin(t*6);
- const breathing=.013*Math.sin(t*3.0+(old?1.8:0));
- const desiredHip=1.55-.075*stride+.045*stride*(1-Math.cos(gait*2))+breathing+(running?.09*stride*Math.max(0,Math.sin(gait*2)):0)-sitting*.55;
- const hipSpread=mix(.17,.075,stride);
- const reach=(p,hx)=>p.y+Math.sqrt(Math.max(.25,1.40**2-(p.x-hx)**2))-.016;
- const limit=Math.min(reach(p1,-hipSpread),reach(p2,hipSpread));
- const hipY=Math.min(desiredHip,limit),bob=hipY-1.55;
- const shirt=actor.color,tone=old?'#547c71':'#857053';
- // Arms counter-swing against the opposite leg; elbow trails the shoulder.
- const counter=Math.cos(gait)*(running?1.05:.69)*stride*face;
- const bodyS=-.095*stride*face-.11*(running?stride*face:0)+.016*Math.sin(gait)*stride+.009*Math.sin(t*2.6);
- const torsoX=.055*stride*face;
- const pose=(x,y)=>[torsoX+x*Math.cos(bodyS)-(y-1.55)*Math.sin(bodyS),hipY+x*Math.sin(bodyS)+(y-1.55)*Math.cos(bodyS)];
- const Lsh=pose(mix(-.46,-.24,stride),2.30),Rsh=pose(mix(.46,.29,stride),2.30);
- const idleL=-.14+.022*Math.sin(t*2.4),idleR=.14+.025*Math.sin(t*2.2+.8);
- const normalL=mix(idleL,counter-.05,stride),normalR=mix(idleR,-counter+.05,stride);
- const wag=.23*Math.sin(t*9.5)+.055*Math.sin(t*19);
- const waveDir=directions.wave??(face<0?-1:1),pointDir=directions.point??(face<0?-1:1);const leftW=Math.max(waveDir<0?wave:0,pointDir<0?point:0),rightW=Math.max(waveDir>0?wave:0,pointDir>0?point:0);
- const left=armPose(Lsh,mix(normalL,-2.05+point*.40-shrug*.1,leftW),mix(normalL+mix(-.12,.24,stride)-shrug*.8,-2.88+wag*wave+point*1.1,leftW));
- const right=armPose(Rsh,mix(normalR,2.05-point*.40+shrug*.1,rightW),mix(normalR+mix(.12,.30,stride)+shrug*.8,2.88+wag*wave-point*1.1,rightW));
- const hipL=[-hipSpread,hipY],hipR=[hipSpread,hipY],ankL=[p1.x,p1.y],ankR=[p2.x,p2.y];
- const kneeL=kneeFor(hipL,ankL,.72,.69,1),kneeR=kneeFor(hipR,ankR,.72,.69,1);
- const head=pose(0,3.35);
-
+ const {actor,t,x,face,feet,stride,gait,running,gesture,directions,blink,sitting,old,scale,p1,p2,wave,point,shrug,talk,nod,left,right,hipL,hipR,ankL,ankR,kneeL,kneeR,head,bodyS,torsoX,hipY,waveDir,wag,shirt,tone}=rigPose(poseState);
  return <group position={[x,0,z]} scale={scale}>
  <Oval x={0} y={.04} rx={.74} ry={.13} c="#4b524f" opacity={.28} z={-.015}/>
  <Limb a={hipL} b={kneeL} c={ankL} w={.19} fill={old?'#465653':'#637484'} z={.02}/><Shoe x={ankL[0]} y={ankL[1]} angle={p1.rotation} z={.043} face={face}/>
@@ -115,4 +97,4 @@ export function Village(){return <>
  {[-3.8,3.75].map((x,i)=><group key={i} position={[x,.77,-.2]}><Poly points={[[-.29,0],[.29,0],[.21,-.40],[-.20,-.40]]} c="#a26950"/><Oval x={-.15} y={.33} rx={.13} ry={.36} c="#4f7863" angle={.5}/><Oval x={.13} y={.34} rx={.13} ry={.38} c="#608a6f" angle={-.5}/><Oval x={0} y={.42} rx={.11} ry={.40} c="#63896e"/></group>)}
  </>}
 
-export {Oval,Rect,Poly,Tree,House,Capsule};
+export {Oval,Rect,Poly,Path,Tree,House,Capsule};
