@@ -39,6 +39,52 @@ try{
  assert.equal(await ev("document.body.innerText.includes('Bold Line Stickman')"),true);
  assert.ok(await ev("document.querySelectorAll('canvas').length")>0);
  if(process.env.SMOKE_EDITOR_SCREENSHOT){const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});await writeFile(process.env.SMOKE_EDITOR_SCREENSHOT,Buffer.from(shot.data,'base64'))}
+ // Speech cue accordions in both audio views. Toggling does not change the saved project.
+ await ev("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save changes')).click()");await wait(350);
+ await ev("[...document.querySelectorAll('.tabs button')].find(b=>b.textContent==='Audio').click()");await wait(250);
+ const cueButtons=".speech-cue-toggle",openCues=".speech-cue-toggle[aria-expanded=true]";
+ const count=sel=>ev(`document.querySelectorAll(${JSON.stringify(sel)}).length`);
+ assert.equal(await count(cueButtons),4);assert.equal(await count(openCues),0);
+ assert.equal(await ev("document.querySelector('.speech-cue-toggle').textContent.includes('Caption only')"),true);
+ await ev("document.querySelector('.speech-cue-toggle').click()");await wait(100);
+ assert.equal(await count(openCues),1);assert.equal(await count('.speech-cue-details textarea'),1);
+ const detail=await ev("document.querySelector('.speech-cue-details textarea').value");assert.ok(detail.length>0);
+ assert.equal(await ev("document.getElementById(document.querySelector('.speech-cue-toggle').getAttribute('aria-controls')).hidden"),false);
+ await ev("[...document.querySelectorAll('.speech-cue-bulk button')].find(b=>b.textContent==='Expand all').click()");
+ assert.equal(await count(openCues),4);
+ await ev("[...document.querySelectorAll('.speech-cue-bulk button')].find(b=>b.textContent==='Collapse all').click()");
+ assert.equal(await count(openCues),0);assert.equal(await count('.speech-cue-details textarea'),0);
+ assert.equal(await ev("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save changes')).disabled"),true);
+ await ev("document.querySelector('.speech-cue-toggle').click()");
+ const editText=val=>ev(`(()=>{const t=document.querySelector('.speech-cue-details textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,${JSON.stringify(val)});t.dispatchEvent(new Event('input',{bubbles:true}));return t.value})()`);
+ await editText('Umuwi si Nico sa ulan.');
+ await ev("document.querySelector('.speech-cue-toggle').click()");
+ assert.equal(await ev("document.querySelector('.speech-cue-toggle').textContent.includes('Umuwi si Nico sa ulan.')"),true);
+ await ev("document.querySelector('.speech-cue-toggle').click()");
+ assert.equal(await ev("document.querySelector('.speech-cue-details textarea').value"),'Umuwi si Nico sa ulan.');
+ // Upload a short original test WAV while a cue is being collapsed.
+ const samples=4000,wav=Buffer.alloc(44+samples*2);wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(16000,24);wav.writeUInt32LE(32000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(samples*2,40);for(let i=0;i<samples;i++)wav.writeInt16LE(Math.round(1000*Math.sin(i*.086)),44+i*2);
+ const wavFile=join(temp,'cue-test.wav');await writeFile(wavFile,wav);
+ const {root}=await cmd('DOM.getDocument');const {nodeId}=await cmd('DOM.querySelector',{nodeId:root.nodeId,selector:'.speech-cue-details input[type=file]'});assert.ok(nodeId);
+ await cmd('DOM.setFileInputFiles',{nodeId,files:[wavFile]});await ev("document.querySelector('.speech-cue-toggle').click()");
+ for(let i=0;i<50;i++){if(await ev("document.querySelector('.speech-cue-toggle').textContent.includes('Recording attached')"))break;await wait(100)}
+ assert.equal(await ev("document.querySelector('.speech-cue-toggle').textContent.includes('Recording attached')"),true);
+ assert.equal(await count(openCues),0);
+ await ev("document.querySelector('.speech-cue-toggle').click()");assert.equal(await count('.speech-cue-details audio'),1);
+ await ev("[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save changes')).click()");await wait(500);
+ const savedCue=(await (await fetch(base+'/api/state')).json()).projects[0].scenes[0].cues[0];assert.equal(savedCue.text,'Umuwi si Nico sa ulan.');assert.ok(savedCue.assetId);
+ await ev("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='+ Add cue').click()");await wait(100);
+ assert.equal(await count(cueButtons),5);assert.equal(await ev("[...document.querySelectorAll('.speech-cue-toggle')].at(-1).getAttribute('aria-expanded')"),'true');
+ await ev("[...document.querySelectorAll('.speech-cue-actions button')].at(-1).click()");await wait(100);assert.equal(await count(cueButtons),4);
+ await ev("[...document.querySelectorAll('.stepper button')].find(b=>b.innerText.includes('Audio & Composition')).click()");await wait(300);
+ assert.equal(await count(cueButtons),4);
+ await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await wait(300);
+ await ev("[...document.querySelectorAll('.speech-cue-bulk button')].find(b=>b.textContent==='Expand all').click()");await wait(100);
+ assert.equal(await ev("document.documentElement.scrollWidth <= window.innerWidth + 2"),true);
+ assert.equal(await count(openCues),4);
+ await ev("[...document.querySelectorAll('.speech-cue-bulk button')].find(b=>b.textContent==='Collapse all').click()");
+ await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});await wait(200);
+ await ev("[...document.querySelectorAll('.stepper button')].find(b=>b.innerText.includes('Scene Production')).click()");await wait(300);
  await ev("[...document.querySelectorAll('.tabs button')].find(b=>b.textContent==='Characters').click()");await wait(250);
  await ev("[...document.querySelectorAll('button')].find(b=>b.textContent==='Save character template').click()");await wait(400);
  assert.equal((await (await fetch(base+'/api/state')).json()).characterTemplates.length,1);
@@ -68,5 +114,5 @@ try{
  await ev("document.querySelector('.nav-list button[aria-label=\"Create Video\"]').click()");await wait(300);
  assert.equal(await ev("document.querySelector('input[type=radio][value=bold-line]').checked"),true);
  assert.equal(await ev("document.documentElement.scrollWidth <= window.innerWidth + 2"),true);
- assert.deepEqual(errors,[]);console.log('Browser smoke passed: desktop dashboard, six artwork selectors, distinct rendered previews and persistence, project editor/ThreeCanvas, template save, delayed save race, appearance and mobile artwork selector without overflow.');
+ assert.deepEqual(errors,[]);console.log('Browser smoke passed: speech cue accordion, collapse/expand all, new cue, editing and upload while collapsed, mobile cue layout, desktop dashboard, six artwork selectors, distinct rendered previews and persistence, project editor/ThreeCanvas, template save, delayed save race, appearance and mobile artwork selector without overflow.');
 }finally{ws?.close();browser.kill('SIGTERM');server.kill('SIGTERM');await wait(500);await rm(temp,{recursive:true,force:true}).catch(()=>{})}

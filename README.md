@@ -18,7 +18,7 @@ Open http://127.0.0.1:4319. The workspace starts with the editable **Coming home
 - Story Discovery: independent conversations, story cards, saved and refined versions, text-based Story DNA, manual import or configured AI route.
 - Creative Studio: draft script, choose artwork style, format, FPS, language and genre, generate or manually import structured plans, review and approve.
 - Scene Production: cast, reusable character templates, motion presets, camera, background, effects, real-time player and action timeline. Each scene can be approved individually.
-- Audio & Composition: upload verified audio, attach narration/dialogue to cues, music bed, relative volume, captions (phrase, estimated word timing or off). Basic amplitude-driven mouth animation when recording is attached.
+- Audio & Composition: collapsible speech-cue cards with speaker, time range, recording status and dialogue preview; expand a cue to edit it or expand/collapse all cues. Upload verified audio, attach narration/dialogue to cues, music bed, relative volume, captions (phrase, estimated word timing or off). Basic amplitude-driven mouth animation when recording is attached.
 - Preview & Export: render single scene or whole project, draft or approved. Queue, notifications, progress and MP4 download included. Project history and independent library persist across restarts.
 
 The included story has caption-only dialogue: no synthesized or cloned voices are included. Import your own authorized voices for actual speech. The original included ambience/music is local. Automatic voice generation, phoneme lip-sync, forced alignment and media-based Story DNA are later work, not pretend features.

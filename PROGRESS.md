@@ -63,3 +63,18 @@
   Final decoded pictures were distinct and all 24 environment frames visually inspected.
   Native Windows/macOS were not retested; new-style portrait export not separately
   re-rendered in this pass (portrait previews exercised in browser). No merge or WanderHub changes.
+
+## 2026-12-21 — Collapsible speech cue details
+- Both Scene Production → Audio and Audio & Composition use accessible per-cue accordions.
+  Collapsed cards show speaker, start/end/duration, a dialogue excerpt and recording status.
+  Expand to edit narration, speaker, timing, gain, recording, upload/playback and remove.
+  Expand all/collapse all controls and automatic expansion of newly added cues.
+- Disclosure state is local to the mounted editor and scoped by scene. It does not change
+  project data, approved content or revisions; collapsing unmounts playback but an in-flight
+  recording upload still attaches to its original cue if the target is unchanged.
+- Production build and 31 automated tests passed. Real browser regression verified collapse,
+  expansion, bulk controls, no dirty state from toggles, editing and save, a short WAV upload
+  while collapsed, playback control after re-expansion, adding/removing a cue and mobile
+  layout in both audio views. API smoke and actual approved demo render passed (720×1280,
+  60 FPS, 540 frames, H.264/AAC; caption-only demo). Native Windows/macOS not independently retested.
+- No changes to the rendering schema, provider calls, dependencies or WanderHub.
