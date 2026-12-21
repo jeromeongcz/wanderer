@@ -104,3 +104,8 @@
 - Windows npm installs Claude Code as a native `bin/claude.exe`; the launcher only accepted JavaScript entries and fell back to a PATH lookup that cannot spawn the `.cmd` shim, so the provider reported "Install the supported local provider CLI". It now launches the native entry from its own package folder, with a containment check. Covered by `tests/provider-launch.test.mjs`.
 - Still open: the optional `@anthropic-ai/claude-agent-sdk` is not installed, so catalog and generation fail with "Install the optional Claude Agent SDK". It is not in package.json; adding it is a dependency decision.
 - Resolved: `@anthropic-ai/claude-agent-sdk` 0.3.353 is now an exact optional dependency. Existing lockfile package versions are unchanged. Claude Code catalog discovery returns models on this machine; generation was not run, so no paid inference was made.
+
+## 2026-12-21 — Generate Creative Plan
+- Story & script has a Generate Creative Plan button that asks the configured Creative Plan route for one whole-project candidate (script, cast, environments, scene actions and speech timing). It uses the existing confirm, job and review flow; nothing is applied automatically.
+- Creative direction no longer has a process dropdown. Copy creative prompt and Import project plan JSON remain. Scene-level refinements (character, environment, motion, audio) are no longer offered in the UI; they remain in the server.
+- Unit tests (38) and the build pass; a Chrome check confirmed the button is present and disabled without a route.
