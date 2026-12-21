@@ -41,10 +41,10 @@ Inputs: title, genre, language, aspect ratio, frame rate, artwork style, premise
 
 ## Implementation outline
 
-1. **Storyboard:** remove the preview and timeline; add per-scene Regenerate and Refine buttons; add a per-scene approval flag to the storyboard snapshot.
+1. **Storyboard:** remove the preview and timeline; add per-scene Regenerate and Refine buttons. No per-scene approval is added here.
 2. **Server:** allow a scoped regenerate or refine for one storyboard scene (reuse the scoped `scene-direction` generation); invalidate only that scene's storyboard approval when it is applied; keep the existing validation that rejects changes to title, duration, location, cast identity and narration for Scene Production generation.
 3. **Scene Production:** move the editor back out of Storyboard; keep Generate Scene and the manual tabs.
-4. **Tests:** storyboard per-scene approval and invalidation; scoped regenerate and refine apply only to that scene; Scene Production generation still uses the approved snapshot; browser check for the new stage layout.
+4. **Tests:** scene approval only in Scene Production; scoped regenerate and refine apply only to that scene; Scene Production generation still uses the approved snapshot; browser check for the new stage layout.
 5. **Docs:** update README and PROGRESS.md.
 
 ## Open questions
