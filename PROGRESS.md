@@ -126,3 +126,8 @@
 - Removed Copy creative prompt, Import project plan JSON, the Draft tag and the Approve creative plan button. Storyboard approval is now the only approval gate: it sets the project approved flag and no longer requires a prior creative approval. Scene approval and rendering follow that flag.
 - The server still accepts scope creative for existing callers, but the UI no longer calls it.
 - Unit tests (40) and the build pass; a Chrome check confirmed the new layout and that the old controls are gone.
+
+## 2026-12-21 — Unsaved Creative Studio draft
+- Creative Studio outside a project opens an unsaved blank draft. Nothing is written to the server until the plan is generated or the user saves explicitly; leaving an untouched draft leaves no record, and leaving an edited one asks to discard it.
+- The draft header shows "Not saved yet"; History is disabled for unsaved drafts. Saving a draft creates the project once and adopts its server id and revision.
+- Unit tests (40) and the build pass. A Chrome check confirmed that navigating away from a fresh draft leaves the project count unchanged, and that an explicit save creates exactly one project.

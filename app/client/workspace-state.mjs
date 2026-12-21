@@ -1,7 +1,7 @@
 // Reconcile an asynchronous save without replacing edits made while it was in progress.
 export function reconcileSave(current,saved,unchanged){
  if(unchanged)return saved;
- return {...current,revision:saved.revision,updated:saved.updated,approved:false,scenes:current.scenes.map(s=>({...s,approved:false}))};
+ return {...current,id:saved.id,revision:saved.revision,updated:saved.updated,approved:false,scenes:current.scenes.map(s=>({...s,approved:false}))};
 }
 export function attachRecording(scene,target,expected,asset){
  if(target==='music'){
