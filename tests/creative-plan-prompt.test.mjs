@@ -1,3 +1,4 @@
+import {makeCandidate} from '../app/shared/candidates.mjs';
 import {sampleProject,validateProject} from '../app/shared/domain.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,4 +28,13 @@ test('prompt states the motion rules and errors say where they broke',()=>{
 test('an untitled story asks the plan for a title, a named one keeps it',()=>{
  assert.match(creativePrompt({...project,title:'Untitled story'}),/placeholder/);
  assert.doesNotMatch(creativePrompt(project),/placeholder/);
+});
+
+test('speaker names become cast IDs and an off-cast speaker is named in the error',()=>{
+ const base=sampleProject(),scene=structuredClone(base.scenes[0]);
+ scene.cues=scene.cues.map(c=>({...c,speaker:c.speaker==='narrator'?'Narrator':scene.actors.find(a=>a.id===c.speaker).name}));
+ const out=makeCandidate('creative-plan',base,{title:base.title,premise:base.premise,script:base.script,scenes:[scene]},null);
+ assert.deepEqual(out.scenes[0].cues.map(c=>c.speaker),base.scenes[0].cues.map(c=>c.speaker));
+ scene.cues[0].speaker='Lola';
+ assert.throws(()=>makeCandidate('creative-plan',base,{title:base.title,premise:base.premise,script:base.script,scenes:[scene]},null),/Unknown speaker "Lola"/);
 });

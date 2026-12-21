@@ -7,9 +7,15 @@ function reconcileCues(cues,old=[]){
  if(!Array.isArray(cues))throw Error('Candidate cues must be an array');
  return cues.map(c=>{const before=old.find(x=>x.id===c.id);return {...fields(c,['id','speaker','text','start','duration']),assetId:before&&sameSpeech(before,c)?before.assetId:null,volume:before&&sameSpeech(before,c)?before.volume:1,...(before&&sameSpeech(before,c)&&before.envelope?{envelope:before.envelope}:{})}});
 }
+// Models often write a speaker's name, or 'Narrator', where the cast ID is required.
+function speakerIds(cues,actors){
+ if(!Array.isArray(cues)||!Array.isArray(actors))return cues;
+ const key=v=>String(v).trim().toLowerCase(),ids=new Map([['narrator','narrator'],...actors.map(a=>[key(a?.name),a?.id]),...actors.map(a=>[key(a?.id),a?.id])]);
+ return cues.map(c=>({...c,speaker:ids.get(key(c?.speaker))??c?.speaker}));
+}
 function completeScene(raw,old,id){
  if(!raw||typeof raw!=='object')throw Error('Invalid scene candidate');
- return {...fields(raw,['title','duration','environment','effect','camera','actors','actions','caption']),id,approved:false,music:old?.music??null,cues:reconcileCues(raw.cues,old?.cues)};
+ return {...fields(raw,['title','duration','environment','effect','camera','actors','actions','caption']),id,approved:false,music:old?.music??null,cues:reconcileCues(speakerIds(raw.cues,raw.actors),old?.cues)};
 }
 export function makeCandidate(process,project,raw,sceneId){
  if(!raw||typeof raw!=='object'||!Array.isArray(raw.scenes))throw Error('Provider result is not a scene plan');

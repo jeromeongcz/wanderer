@@ -41,7 +41,7 @@ export const sampleProject=()=>{
 };
 const channel=k=>['walk','run','sit','stand','turn'].includes(k)?'lower':['wave','point','shrug'].includes(k)?'upper':['smile','sad','fear'].includes(k)?'expression':k;
 // Every rule validateProject enforces on actions, for AI prompts.
-export const motionRules='Motion rules, per character: a stand needs an earlier sit, and a sit cannot follow another sit without a stand; stand before walking or running; no overlapping actions on one body channel (walk/run/sit/stand/turn; wave/point/shrug; smile/sad/fear); each walk or run needs a targetX different from the current position, at most 1.65*duration*scale away for walk and 3.4*duration*scale for run; minimum seconds '+Object.entries(minimumMotion).map(([k,v])=>k+' '+v).join(', ')+'.';
+export const motionRules='Speech rules: each cue speaker is exactly "narrator" or the id of an actor listed in that same scene, so list every speaking character in that scene\'s actors. Motion rules, per character: a stand needs an earlier sit, and a sit cannot follow another sit without a stand; stand before walking or running; no overlapping actions on one body channel (walk/run/sit/stand/turn; wave/point/shrug; smile/sad/fear); each walk or run needs a targetX different from the current position, at most 1.65*duration*scale away for walk and 3.4*duration*scale for run; minimum seconds '+Object.entries(minimumMotion).map(([k,v])=>k+' '+v).join(', ')+'.';
 export function validateProject(input){
  obj(input,'project');
  const scenes=unique(arr(input.scenes,'scenes',60).map((s)=>{
@@ -58,7 +58,7 @@ export function validateProject(input){
   for(let i=0;i<actions.length;i++)for(let j=i+1;j<actions.length;j++){const a=actions[i],b=actions[j];if(a.subject===b.subject&&channel(a.kind)===channel(b.kind)&&a.start<b.start+b.duration-1e-6&&b.start<a.start+a.duration-1e-6)die('Overlapping '+channel(a.kind)+' actions: '+a.id+' and '+b.id+where(b.subject,b.start));}
   for(const a of actors){let x=a.x,sat=false;for(const m of actions.filter(r=>r.subject===a.id).sort((r,b)=>r.start-b.start)){if(m.kind==='sit'){if(sat)die('Already sitting: '+a.name+where(a.id,m.start));sat=true}if(m.kind==='stand'){if(!sat)die('Sit before standing '+a.name+where(a.id,m.start));sat=false}if(['walk','run'].includes(m.kind)){if(sat)die('Stand before moving '+a.name+where(a.id,m.start));if(Math.abs(m.targetX-x)<.06*a.scale)die('Movement needs a destination different from its start'+where(a.id,m.start));if(Math.abs(m.targetX-x)>m.duration*(m.kind==='run'?3.4:1.65)*a.scale+.03)die('Movement too fast for '+a.name+'; lengthen or shorten stride distance'+where(a.id,m.start));x=m.targetX;}}}
   const cues=unique(arr(s.cues??[],'cues',100).map(c=>{
-   obj(c,'speech cue');if(c.speaker!=='narrator'&&!actorIds.has(c.speaker))die('Unknown speaker');
+   obj(c,'speech cue');if(c.speaker!=='narrator'&&!actorIds.has(c.speaker))die('Unknown speaker "'+c.speaker+'" (scene "'+s.title+'"); speakers must be in that scene\'s cast or be the narrator');
    const st=num(c.start,'cue start',0,duration),d=num(c.duration,'cue duration',.05,duration);if(st+d>duration+.00001)die('Speech cue exceeds scene duration');
    return {id:id(c.id,'cue'),speaker:c.speaker,text:str(c.text,'cue text',3000),start:st,duration:d,assetId:c.assetId?id(c.assetId,'audio asset'):null,volume:num(c.volume??1,'speech volume',0,2),...(Array.isArray(c.envelope)?{envelope:c.envelope.slice(0,2400).map(v=>num(v,'audio envelope',0,1))}:{})};
   }),'cue');
