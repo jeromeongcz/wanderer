@@ -110,6 +110,8 @@ const server=http.createServer(async(req,res)=>{
    try{const job=startInitialPlan(p,b,spec,route);return json(res,201,{project:p,job:jobSummary(job)})}
    catch(e){return json(res,201,{project:p,job:null,error:'Draft saved, but the planning job could not be queued. Open Creative Studio and try planning again.'})}
   }
+  // Read-only: the exact prompt Generate Creative Plan would send, for unsaved drafts too.
+  if(path==='/api/creative-prompt'&&m==='POST'){const b=await body(req);return json(res,200,{prompt:creativePrompt(validateProject(b.project))})}
   if(path==='/api/projects'&&m==='POST'){const b=await body(req);return json(res,201,store.createProject(b.project??makeProject(b.title||'Untitled story')))}
   let match=/^\/api\/projects\/([\w-]+)(?:\/(versions|approve|render|generate|apply|restore|clone|initial-plan|generate-scene|regenerate-scene|apply-scene-beats|design-reference))?$/.exec(path);
   if(match){const id=safeId(match[1]),op=match[2];let p=store.project(id);if(!p)throw fault(404,'Project not found');
