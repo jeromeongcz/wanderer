@@ -109,3 +109,9 @@
 - Story & script has a Generate Creative Plan button that asks the configured Creative Plan route for one whole-project candidate (script, cast, environments, scene actions and speech timing). It uses the existing confirm, job and review flow; nothing is applied automatically.
 - Creative direction no longer has a process dropdown. Copy creative prompt and Import project plan JSON remain. Scene-level refinements (character, environment, motion, audio) are no longer offered in the UI; they remain in the server.
 - Unit tests (38) and the build pass; a Chrome check confirmed the button is present and disabled without a route.
+
+## 2026-12-21 — Whole-plan generation from inputs
+- Generate Creative Plan sends the title, premise, genre, language, aspect ratio, frame rate, artwork style and existing scenes, and asks for the full plan: story and narration, cast, environments, camera, scene count and durations, actions and speech cues. Aspect ratio and frame rate are fixed in the instruction.
+- The Narration & dialogue script field is removed from Story & script. The old script is sent only for script refinement; narration and dialogue now live in scene speech cues.
+- The button needs a premise. Existing candidate application is unchanged; a generated script, if returned, is stored but not shown.
+- Unit tests (40) and the build pass; a Chrome check confirmed the field is gone and the button is disabled without a route.
