@@ -120,3 +120,9 @@
 - The Storyboard now hosts the full scene editor below the preview: Approve scene, Generate Scene when the storyboard is approved, and the Actions, Characters, Environment and Audio tabs with the timeline. It uses the same handlers as Scene Production.
 - Scene Production still exists in the stepper and was not removed; its scene editor is the same component, so both views edit the same data.
 - Unit tests (40) and the build pass; a Chrome check confirmed the editor, Approve scene and the Generate Scene controls render under the Storyboard.
+
+## 2026-12-21 — Creative Studio layout and storyboard-only approval
+- Creative direction now holds the premise (Premise & production notes) and Generate Creative Plan. Story & script keeps artwork, title, genre, language, aspect ratio and frame rate.
+- Removed Copy creative prompt, Import project plan JSON, the Draft tag and the Approve creative plan button. Storyboard approval is now the only approval gate: it sets the project approved flag and no longer requires a prior creative approval. Scene approval and rendering follow that flag.
+- The server still accepts scope creative for existing callers, but the UI no longer calls it.
+- Unit tests (40) and the build pass; a Chrome check confirmed the new layout and that the old controls are gone.

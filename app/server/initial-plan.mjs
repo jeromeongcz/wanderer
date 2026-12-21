@@ -60,7 +60,7 @@ export function normalizeInitialPlan(project,raw,spec,jobId,returnedSources=[],a
 
 // Production is generated from an approved storyboard snapshot, not from mutable scene edits.
 export function storyboardSceneInput(project,sceneId,instruction=''){
- if(!project.approved||!project.storyboard)throw fault(409,'Approve the creative plan and storyboard first');
+ if(!project.approved||!project.storyboard)throw fault(409,'Approve the storyboard first');
  const planned=project.storyboard.scenes.find(s=>s.id===sceneId),current=project.scenes.find(s=>s.id===sceneId);
  if(!planned||!current)throw fault(400,'Choose a storyboard scene');
  const slim=s=>({...s,music:undefined,approved:undefined,cues:s.cues.map(({assetId,envelope,volume,...c})=>c)});

@@ -98,7 +98,6 @@ try{
  await ev("window.fetch=window.originalFetch;[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Save changes')).click()");await wait(400);
  assert.equal((await (await fetch(base+'/api/state')).json()).projects[0].title,'New unsaved edit while saving');
  // Storyboard is an additional stage with real preview, protected approval and scene generation.
- await ev("[...document.querySelectorAll('button')].find(b=>b.textContent==='Approve creative plan').click()");await wait(450);
  assert.deepEqual(await ev("[...document.querySelectorAll('.stepper button')].map(b=>b.innerText).map(x=>x.replace(/^[0-9]+\\s*/,'').trim())").then(xs=>xs.map(x=>['Creative Studio','Storyboard','Scene Production','Audio & Composition','Preview & Export'].find(y=>x.includes(y)))),['Creative Studio','Storyboard','Scene Production','Audio & Composition','Preview & Export']);
  await ev("[...document.querySelectorAll('.stepper button')].find(b=>b.innerText.includes('Storyboard')).click()");await wait(800);
  assert.equal(await ev("document.querySelector('.storyboard').innerText.includes('Planned actions')"),true);

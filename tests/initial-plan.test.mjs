@@ -42,7 +42,7 @@ test('one initial AI job produces a reviewable candidate with research, never si
  await waitFor(()=>store.job(j.id).state==='completed');assert.equal(calls,1);assert.equal(store.project(p.id).script,'');assert.equal(store.latestInitialPlan(p.id).id,j.id);
  const candidate=store.job(j.id).result.candidate;assert.equal(candidate.initialResearch.jobId,j.id);
  p=store.updateProject(p.id,p.revision,applyCandidateChanges(p,candidate,candidateChanges(p,candidate).map(c=>c.id)));assert.ok(p.script);assert.equal(p.initialResearch.mode,'development');assert.equal(p.approved,false);
- assert.throws(()=>store.approve(p.id,p.revision,'storyboard'),/creative plan/);p=store.approve(p.id,p.revision,'creative');assert.throws(()=>store.approve(p.id,p.revision,p.scenes[0].id),/storyboard/);p=store.approve(p.id,p.revision,'storyboard');assert.ok(p.storyboard);const locked=structuredClone(p.storyboard);
+ assert.throws(()=>store.approve(p.id,p.revision,p.scenes[0].id),/storyboard/);p=store.approve(p.id,p.revision,'storyboard');assert.ok(p.storyboard);const locked=structuredClone(p.storyboard);
  // Production edit cannot change the approved storyboard, including via fabricated client data.
  p.scenes[0].actors[0].x=-2.5;p.storyboard.scenes[0].actors[0].color='#ff0000';p=store.updateProject(p.id,p.revision,p);
  assert.deepEqual(p.storyboard,locked);assert.ok(p.approved);

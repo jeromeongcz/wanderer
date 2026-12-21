@@ -72,12 +72,11 @@ export function createStore(dir,emit=()=>{}){
   const result=tx(()=>{const p=requireProject(id,rev),data=validateProject(p);
    if(scope==='creative'){data.approved=true}
    else if(scope==='storyboard'){
-    if(!data.approved)throw fault(409,'Approve the creative plan before approving the storyboard');
     const ready=readiness(data,assets());if(ready.blockers.length)throw fault(400,ready.blockers.join('; '));
     if(!data.scenes.some(s=>s.actors.length))throw fault(400,'Plan at least one character before approving the storyboard');
-    data.storyboard={sourceRevision:p.revision,scenes:data.scenes.map(s=>({...s,approved:false}))};
+    data.storyboard={sourceRevision:p.revision,scenes:data.scenes.map(s=>({...s,approved:false}))};data.approved=true;
    }
-   else{if(!data.approved)throw fault(409,'Approve the creative plan before approving scenes');if(data.initialResearch&&!data.storyboard)throw fault(409,'Approve the storyboard before approving scenes');const s=data.scenes.find(x=>x.id===scope);if(!s)throw fault(404,'Scene not found');const ready=readiness({...data,scenes:[s]},assets());if(ready.blockers.length)throw fault(400,ready.blockers.join('; '));s.approved=true;}
+   else{if(!data.approved)throw fault(409,'Approve the storyboard before approving scenes');if(data.initialResearch&&!data.storyboard)throw fault(409,'Approve the storyboard before approving scenes');const s=data.scenes.find(x=>x.id===scope);if(!s)throw fault(404,'Scene not found');const ready=readiness({...data,scenes:[s]},assets());if(ready.blockers.length)throw fault(400,ready.blockers.join('; '));s.approved=true;}
    return persistProject(p,data);
   });emit('workspace');return result;
  }
