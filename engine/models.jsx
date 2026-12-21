@@ -2,7 +2,7 @@ import React from 'react';
 import {Rect,Oval,Poly,Capsule,ArtworkTreatmentContext} from './art.jsx';
 import {defaultTreatment} from './art-treatment.mjs';
 const pairs=points=>Array.from({length:points.length/2},(_,i)=>[points[i*2],points[i*2+1]]);
-function Shape({shape:{type,color:c,points:p,width},z}){
+export function Shape({shape:{type,color:c,points:p,width},z}){
  if(type==='rect')return <Rect x={(p[0]+p[2])/2} y={(p[1]+p[3])/2} w={Math.abs(p[2]-p[0])} h={Math.abs(p[3]-p[1])} c={c} z={z}/>;
  if(type==='ellipse')return <Oval x={p[0]} y={p[1]} rx={Math.abs(p[2])} ry={Math.abs(p[3])} c={c} z={z}/>;
  if(type==='polygon')return <Poly points={pairs(p)} c={c} z={z}/>;

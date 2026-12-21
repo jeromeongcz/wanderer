@@ -7,7 +7,7 @@ import {blankScene,makeActor} from '../shared/domain.mjs';
 const groups=[['character','Characters'],['environment','Environments'],['object','Objects'],['effect','Effects']];
 function sheet(project,ref,look){
  const scene={...blankScene('reference',ref.name,2),actions:[],cues:[],caption:''},actor=fields=>({...makeActor(),x:0,...fields});
- if(ref.type==='character')Object.assign(scene,{environment:'room',actors:[actor({...look,id:ref.id})]});
+ if(ref.type==='character'){const {design,...fields}=look;Object.assign(scene,{environment:'room',actors:[actor({...fields,id:ref.id})]});if(design)project={...project,characters:[...(project.characters??[]).filter(c=>c.id!==ref.id),{...design,id:ref.id}]}}
  else if(ref.model){Object.assign(scene,{environment:'room',actors:[],props:[{model:ref.model,x:0,y:0,scale:1,front:false}]});if(look.shapes)project={...project,models:project.models.map(m=>m.id===ref.model?{...m,shapes:look.shapes}:m)}}
  else if(ref.type==='object')Object.assign(scene,{environment:'room',actors:[actor({prop:ref.id})]});
  else if(ref.type==='effect')Object.assign(scene,{environment:project.storyboard.scenes.find(s=>s.effect===ref.id).environment,effect:ref.id,actors:[]});

@@ -1,9 +1,9 @@
-import {cleanModels,cleanProps} from './models.mjs';
+import {cleanModels,cleanProps,cleanCharacters} from './models.mjs';
 import {normalizeInitialResearch} from './planning.mjs';
 import {artStyleIds,artStyleOf,DEFAULT_ART_STYLE,LEGACY_ART_STYLE} from './art-styles.mjs';
 export const ID=/^[a-zA-Z0-9_-]{1,80}$/;
 export const motions=['idle','walk','run','turn','wave','point','nod','shrug','talk','blink','smile','sad','fear','sit','stand'];
-export const environments=['village','room','forest','school'];
+export const environments=['village','room','forest','school','stage'];
 export const effects=['none','rain','wind','smoke','fog','water','flicker'];
 export const cameras=['static','track','pan','zoom'];
 export const processes=['discovery','creative-plan','script-refinement','scene-direction','character-design','environment-design','motion-direction','audio-direction','review'];
@@ -44,7 +44,7 @@ const channel=k=>['walk','run','sit','stand','turn'].includes(k)?'lower':['wave'
 // Every rule validateProject enforces on actions, for AI prompts.
 export const motionRules='The only object a character can hold is a bag: prop is "bag" or "none". Speech rules: each cue speaker is exactly "narrator" or the id of an actor listed in that same scene, so list every speaking character in that scene\'s actors. Motion rules, per character: a stand needs an earlier sit, and a sit cannot follow another sit without a stand; stand before walking or running; no overlapping actions on one body channel (walk/run/sit/stand/turn; wave/point/shrug; smile/sad/fear); each walk or run needs a targetX different from the current position, at most 1.65*duration*scale away for walk and 3.4*duration*scale for run; minimum seconds '+Object.entries(minimumMotion).map(([k,v])=>k+' '+v).join(', ')+'.';
 export function validateProject(input){
- const models=cleanModels(input?.models);
+ const models=cleanModels(input?.models),characters=cleanCharacters(input?.characters);
  obj(input,'project');
  const scenes=unique(arr(input.scenes,'scenes',60).map((s)=>{
   obj(s,'scene');const duration=num(s.duration,'scene duration',1,120),actors=unique(arr(s.actors,'actors',8).map((a)=>{obj(a,'actor');if(a.id==='narrator')die('Narrator is a reserved speaker ID');return ({
@@ -70,6 +70,7 @@ export function validateProject(input){
  if(!scenes.length)die('At least one scene is required');
  const out={title:str(input.title,'title',150),premise:str(input.premise??'','premise',30000,true),script:str(input.script??'','script',60000,true),language:str(input.language??'Tagalog','language',40),genre:str(input.genre??'Drama','genre',60),artStyle:enumOf(artStyleOf(input),artStyleIds,'artwork style'),format:enumOf(input.format,['9:16','16:9','1:1'],'format'),resolution:enumOf(input.resolution,[720,1080],'resolution'),fps:enumOf(input.fps,[30,60],'frame rate'),stage:Math.round(num(input.stage??0,'stage',0,5)),approved:input.approved===true,captionMode:enumOf(input.captionMode??'phrase',['phrase','word','off'],'caption style'),scenes};
  if(models.length)out.models=models;
+ if(characters.length)out.characters=characters;
  if(input.initialResearch!=null)try{out.initialResearch=normalizeInitialResearch(input.initialResearch)}catch(e){die(e.message)}
  if(input.references!=null)out.references=Object.fromEntries(Object.entries(obj(input.references,'references')).filter(([,v])=>typeof v==='string'&&v.length<500).slice(0,200));
  if(input.storyboard!=null){

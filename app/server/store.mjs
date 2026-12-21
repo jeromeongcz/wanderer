@@ -13,7 +13,7 @@ const activeStates=['running','queued','paused'];
 const docTypes=new Set(['conversations','stories','profiles']);
 const equals=(a,b)=>encode(a)===encode(b);
 const clearApprovals=p=>({...p,approved:false,scenes:p.scenes.map(s=>({...s,approved:false}))});
-const storyKey=p=>[p.title,p.premise,p.script,p.language,p.genre,artStyleOf(p),p.initialResearch??null,p.models??null];
+const storyKey=p=>[p.title,p.premise,p.script,p.language,p.genre,artStyleOf(p),p.initialResearch??null,p.models??null,p.characters??null];
 const layoutKey=p=>p.scenes.map(s=>[s.id,s.title,s.duration,s.props??null]);
 const outputKey=p=>[p.format,p.resolution,p.fps,p.captionMode];
 const sceneKey=s=>({...s,approved:false});
@@ -93,6 +93,7 @@ export function createStore(dir,emit=()=>{}){
      data.storyboard={...data.storyboard,scenes:data.storyboard.scenes.map(restyle)};
      data=validateProject(data);ref=referencesOf(data).find(r=>r.key===key);
     }
+    if(look?.design&&ref.type==='character'){data=validateProject({...data,characters:[...(data.characters??[]).filter(c=>c.id!==ref.id),{...look.design,id:ref.id}]});ref=referencesOf(data).find(r=>r.key===key)}
     if(look?.shapes&&ref.model){data=validateProject({...data,models:data.models.map(m=>m.id===ref.model?{...m,shapes:look.shapes}:m)});ref=referencesOf(data).find(r=>r.key===key);if(!ref)throw fault(400,'Design has no drawable shapes')}
     data.references={...data.references,[key]:ref.signature};
    }

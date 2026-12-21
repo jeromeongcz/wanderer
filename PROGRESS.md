@@ -147,3 +147,7 @@
 ## Three.js models (2026-12-21)
 
 The creative plan can now define objects and settings as flat shape data (`project.models`, placed by `scene.props`), drawn with three.js. They appear in References, where Design with AI can redraw them. Models are static and cannot be held. Checked with rendered stills of a hand-written pier and lamp; no real AI generation or browser check of the References screen yet.
+
+## Phase 0: generated characters (2026-12-21)
+
+The creative plan now designs each character as shape data (`project.characters`) on the shared movement rig, and there is a plain `stage` setting. Two real claude-haiku-5-5 generations of the pier story completed (about 3.5 minutes each) and rendered frames were inspected. Not yet done: finger and wrist movement, a neck or back joint beyond the existing tilt, and a browser check of the References screen.

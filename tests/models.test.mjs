@@ -21,3 +21,16 @@ test('the creative plan asks for three.js models; projects without them are unch
  assert.match(creativePrompt(sampleProject()),/model in models/);
  const p=validateProject(sampleProject());assert.equal('models' in p,false);assert.equal('props' in p.scenes[0],false);
 });
+
+test('AI character designs are kept, drive the reference and survive a look design',()=>{
+ const rect=(y)=>({type:'rect',color:'#aa3355',points:[-.4,0,.4,y],width:.1,glow:false});
+ const design={id:'nico',skin:'#e8b991',head:[rect(.8)],torso:[rect(.7)],hairFront:[],hairBack:[],eyes:{x:9},limbs:{}};
+ const raw=sampleProject();raw.characters=[design,{id:'father',head:[],torso:[]}];
+ const p=makeCandidate('creative-plan',sampleProject(),raw,null);
+ assert.equal(p.characters.length,1);assert.equal(p.characters[0].eyes.x,.6);assert.equal(p.characters[0].limbs.thigh.color,'#e8b991');
+ const snap=validateProject({...p,storyboard:{sourceRevision:1,scenes:p.scenes}}),ref=referencesOf(snap).find(r=>r.key==='character:nico');
+ assert.ok(ref.design);assert.match(ref.signature,/#aa3355/);
+ const look=normalizeLook({color:'#112233',scale:1,seed:1,prop:'none',old:false,design});
+ assert.equal(look.design.head.length,1);
+ assert.match(creativePrompt(sampleProject()),/Design every cast member/);
+});

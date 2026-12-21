@@ -48,13 +48,14 @@ export function makeCandidate(process,project,raw,sceneId){
  // Require stable identifiers. If a newly planned scene has no ID, assign a unique deterministic one.
  const reserved=new Set(project.scenes.map(s=>s.id)),seen=new Set();
  const scenes=raw.scenes.map((s,i)=>{let id=s?.id;if(!id){let n=i+1;while(reserved.has('scene-'+n)||seen.has('scene-'+n))n++;id='scene-'+n}if(seen.has(id))throw Error('Duplicate scene candidate ID');seen.add(id);return completeScene(s,project.scenes.find(old=>old.id===id),id,s?.props)});
- return validateProject({...project,...fields(raw,['title','premise','script']),approved:false,models:raw.models??project.models,scenes});
+ return validateProject({...project,...fields(raw,['title','premise','script']),approved:false,models:raw.models??project.models,characters:raw.characters?.length?raw.characters:project.characters,scenes});
 }
 const groups=[['layout',['title','duration','environment','effect','camera','props']],['cast',['actors']],['motion',['actions']],['audio',['cues','music']],['caption',['caption']]];
 export function candidateChanges(current,proposed){
  const changes=[],add=(id,label,old,next,sceneId=null)=>{if(!eq(old,next))changes.push({id,label,before:old,after:next,sceneId})};
  add('story','Story / script',fields(current,['title','premise','script']),fields(proposed,['title','premise','script']));
  add('research','Initial story research and visual direction',current.initialResearch??null,proposed.initialResearch??null);
+ add('characters','Character designs',current.characters??[],proposed.characters??[]);
  add('models','Objects & settings drawn in three.js',current.models??[],proposed.models??[]);
  if(!eq(current.scenes.map(s=>s.id),proposed.scenes.map(s=>s.id))){
   add('structure','Scene structure, order and content',current.scenes.map(s=>({...s,approved:false})),proposed.scenes.map(s=>({...s,approved:false})));return changes;
@@ -68,6 +69,7 @@ export function applyCandidateChanges(current,proposed,selected){
  let p=copy(current);for(const c of changes.filter(x=>selected.includes(x.id))){
   if(c.id==='structure')p.scenes=copy(c.after);
   else if(c.id==='story')Object.assign(p,copy(c.after));
+  else if(c.id==='characters')p.characters=copy(c.after);
   else if(c.id==='models')p.models=copy(c.after);
   else if(c.id==='research'){if(c.after)p.initialResearch=copy(c.after);else delete p.initialResearch;}
   else p.scenes=p.scenes.map(s=>s.id===c.sceneId?{...s,...copy(c.after),approved:false}:s);

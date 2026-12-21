@@ -12,6 +12,7 @@ export function referencesOf(project){
   add('environment',s.environment,s.environment,{environment:s.environment});
   if(s.effect!=='none')add('effect',s.effect,s.effect,{effect:s.effect});
  }
+ for(const c of project.characters??[]){const r=refs.get('character:'+c.id);if(r){r.design=c;r.signature=JSON.stringify([r.look,style,c])}}
  return [...refs.values()];
 }
 export const isApproved=(project,ref)=>project.references?.[ref.key]===ref.signature;
