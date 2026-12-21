@@ -29,7 +29,7 @@ Inputs: title, genre, language, aspect ratio, frame rate, artwork style, premise
   - **Refine scene**: revise the selected scene from a short instruction.
   - Both produce a candidate for review. Applying one invalidates that scene's approval.
 - **Approval:**
-  - Approve each scene in the storyboard.
+  - Scene approval is **not** here. Per-scene approval is in Scene Production (decided).
   - Approve the storyboard when all scenes are approved. This is the only approval gate for production (already the case).
 - The editor embedded here since the last change moves back to Scene Production.
 
@@ -37,7 +37,7 @@ Inputs: title, genre, language, aspect ratio, frame rate, artwork style, premise
 
 - **Generate Scene** creates the scene's characters, environment, actions and audio from the approved storyboard scene (existing behaviour).
 - Manual tabs stay here: Actions, Characters, Environment and Audio, with the preview and timeline.
-- **Approve scene** in this stage marks the produced scene ready for render. See open question 2.
+- **Approve scene** lives here (decided). It marks the produced scene ready for render, and is the only per-scene approval.
 
 ## Implementation outline
 
@@ -50,5 +50,5 @@ Inputs: title, genre, language, aspect ratio, frame rate, artwork style, premise
 ## Open questions
 
 1. **Storyboard regenerate and the snapshot.** The current Scene Production check rejects a generated scene that changes its location, duration, cast identity or narration. Should a storyboard regenerate be allowed to change those (the storyboard becomes the place to change the plan), or should it only change the beats (actions and timing)?
-2. **Two scene approvals.** Should Scene Production's **Approve scene** remain, or should the storyboard's per-scene approval be the only approval?
+2. **Scene approval (decided):** Scene Production owns per-scene approval. The storyboard keeps only whole-storyboard approval.
 3. **Preview location.** Should the preview move to Scene Production only (current editor), or be removed from the product entirely until it can be shown in a way you want?
