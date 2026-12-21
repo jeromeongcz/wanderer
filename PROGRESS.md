@@ -103,3 +103,4 @@
 ## 2026-12-21 — Claude Code provider launch fix
 - Windows npm installs Claude Code as a native `bin/claude.exe`; the launcher only accepted JavaScript entries and fell back to a PATH lookup that cannot spawn the `.cmd` shim, so the provider reported "Install the supported local provider CLI". It now launches the native entry from its own package folder, with a containment check. Covered by `tests/provider-launch.test.mjs`.
 - Still open: the optional `@anthropic-ai/claude-agent-sdk` is not installed, so catalog and generation fail with "Install the optional Claude Agent SDK". It is not in package.json; adding it is a dependency decision.
+- Resolved: `@anthropic-ai/claude-agent-sdk` 0.3.353 is now an exact optional dependency. Existing lockfile package versions are unchanged. Claude Code catalog discovery returns models on this machine; generation was not run, so no paid inference was made.
