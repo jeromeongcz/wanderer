@@ -2,7 +2,7 @@ import {makeCandidate} from '../app/shared/candidates.mjs';
 import {sampleProject,validateProject} from '../app/shared/domain.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {creativePrompt} from '../app/server/discovery.mjs';
+import {creativePrompt,discoveryPrompt} from '../app/server/discovery.mjs';
 
 const project={title:'Coming home',premise:'A boy comes home in the rain.',genre:'Drama',language:'English',format:'16:9',fps:30,artStyle:'bold-line',script:'OLD SCRIPT',scenes:[]};
 const inputOf=text=>text.split('Input: ')[1].split('\nSchema')[0];
@@ -45,4 +45,9 @@ test('unsupported cosmetic values are cleaned up instead of failing the plan',()
  const out=makeCandidate('creative-plan',base,{title:base.title,premise:base.premise,script:base.script,scenes:[scene]},null).scenes[0];
  assert.deepEqual([out.actors[0].prop,out.actors[0].scale,out.actors[0].seed,out.effect,out.camera],['none',1.35,999,'none','static']);
  assert.match(out.actors[0].color,/^#/);
+});
+
+test('discovery asks for stories already improved and within what the engine can draw',()=>{
+ const prompt=discoveryPrompt({messages:[],cards:[]});
+ assert.match(prompt,/improve every card/);assert.match(prompt,/village, room, forest, school/);assert.match(prompt,/seconds adding up/);
 });
