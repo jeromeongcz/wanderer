@@ -1,4 +1,4 @@
-import {validateProject,copy} from './domain.mjs';
+import {validateProject,copy,effects,cameras} from './domain.mjs';
 const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
 const eq=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
 const fields=(v,keys)=>Object.fromEntries(keys.map(k=>[k,v[k]]));
@@ -13,9 +13,16 @@ function speakerIds(cues,actors){
  const key=v=>String(v).trim().toLowerCase(),ids=new Map([['narrator','narrator'],...actors.map(a=>[key(a?.name),a?.id]),...actors.map(a=>[key(a?.id),a?.id])]);
  return cues.map(c=>({...c,speaker:ids.get(key(c?.speaker))??c?.speaker}));
 }
+// AI output only: replace unsupported cosmetic values and clamp ranges instead of losing the whole plan.
+// Anything that changes the story (cast, motion kind, location, timing) still fails validation.
+const clamp=(v,lo,hi,fallback)=>Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):fallback;
+const either=(v,list)=>list.includes(v)?v:list[0];
+const tidyActor=a=>a&&typeof a==='object'?{...a,x:clamp(a.x,-12,12,0),scale:clamp(a.scale,.5,1.35,1),seed:Math.round(clamp(a.seed,0,999,1)),prop:either(a.prop,['none','bag']),color:/^#[0-9a-f]{6}$/i.test(a.color)?a.color:undefined}:a;
+const tidyAction=a=>a&&typeof a==='object'?{...a,intensity:clamp(a.intensity,0,1,1)}:a;
+const each=(v,fn)=>Array.isArray(v)?v.map(fn):v;
 function completeScene(raw,old,id){
  if(!raw||typeof raw!=='object')throw Error('Invalid scene candidate');
- return {...fields(raw,['title','duration','environment','effect','camera','actors','actions','caption']),id,approved:false,music:old?.music??null,cues:reconcileCues(speakerIds(raw.cues,raw.actors),old?.cues)};
+ return {...fields(raw,['title','duration','environment','caption']),effect:either(raw.effect,effects),camera:either(raw.camera,cameras),actors:each(raw.actors,tidyActor),actions:each(raw.actions,tidyAction),id,approved:false,music:old?.music??null,cues:reconcileCues(speakerIds(raw.cues,raw.actors),old?.cues)};
 }
 export function makeCandidate(process,project,raw,sceneId){
  if(!raw||typeof raw!=='object'||!Array.isArray(raw.scenes))throw Error('Provider result is not a scene plan');

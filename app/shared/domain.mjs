@@ -14,7 +14,7 @@ const die=m=>{throw Object.assign(new Error(m),{status:400});};
 const str=(v,n,max=1000,allowEmpty=false)=>{if(typeof v!=='string'||v.length>max||(!allowEmpty&&!v.trim()))die('Invalid '+n);return v.trim();};
 const num=(v,n,lo,hi)=>{if(typeof v!=='number'||!Number.isFinite(v)||v<lo||v>hi)die('Invalid '+n+' ('+lo+'–'+hi+')');return v;};
 const id=(x,n)=>{if(typeof x!=='string'||!ID.test(x))die('Invalid '+n);return x;};
-const enumOf=(x,list,n)=>{if(!list.includes(x))die('Invalid '+n);return x;};
+const enumOf=(x,list,n)=>{if(!list.includes(x))die('Invalid '+n+' "'+String(x).slice(0,40)+'" (use '+list.join(', ')+')');return x;};
 const arr=(x,n,l)=>{if(!Array.isArray(x)||x.length>l)die('Invalid '+n);return x;};
 const unique=(list,n)=>{if(new Set(list.map(v=>v.id)).size!==list.length)die('Duplicate '+n+' identifier');return list;};
 const obj=(v,n)=>{if(!v||typeof v!=='object'||Array.isArray(v))die('Invalid '+n);return v};
@@ -41,7 +41,7 @@ export const sampleProject=()=>{
 };
 const channel=k=>['walk','run','sit','stand','turn'].includes(k)?'lower':['wave','point','shrug'].includes(k)?'upper':['smile','sad','fear'].includes(k)?'expression':k;
 // Every rule validateProject enforces on actions, for AI prompts.
-export const motionRules='Speech rules: each cue speaker is exactly "narrator" or the id of an actor listed in that same scene, so list every speaking character in that scene\'s actors. Motion rules, per character: a stand needs an earlier sit, and a sit cannot follow another sit without a stand; stand before walking or running; no overlapping actions on one body channel (walk/run/sit/stand/turn; wave/point/shrug; smile/sad/fear); each walk or run needs a targetX different from the current position, at most 1.65*duration*scale away for walk and 3.4*duration*scale for run; minimum seconds '+Object.entries(minimumMotion).map(([k,v])=>k+' '+v).join(', ')+'.';
+export const motionRules='The only object a character can hold is a bag: prop is "bag" or "none". Speech rules: each cue speaker is exactly "narrator" or the id of an actor listed in that same scene, so list every speaking character in that scene\'s actors. Motion rules, per character: a stand needs an earlier sit, and a sit cannot follow another sit without a stand; stand before walking or running; no overlapping actions on one body channel (walk/run/sit/stand/turn; wave/point/shrug; smile/sad/fear); each walk or run needs a targetX different from the current position, at most 1.65*duration*scale away for walk and 3.4*duration*scale for run; minimum seconds '+Object.entries(minimumMotion).map(([k,v])=>k+' '+v).join(', ')+'.';
 export function validateProject(input){
  obj(input,'project');
  const scenes=unique(arr(input.scenes,'scenes',60).map((s)=>{

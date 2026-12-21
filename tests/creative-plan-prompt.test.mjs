@@ -38,3 +38,11 @@ test('speaker names become cast IDs and an off-cast speaker is named in the erro
  scene.cues[0].speaker='Lola';
  assert.throws(()=>makeCandidate('creative-plan',base,{title:base.title,premise:base.premise,script:base.script,scenes:[scene]},null),/Unknown speaker "Lola"/);
 });
+
+test('unsupported cosmetic values are cleaned up instead of failing the plan',()=>{
+ const base=sampleProject(),scene=structuredClone(base.scenes[0]);
+ Object.assign(scene.actors[0],{prop:'umbrella',scale:2,seed:5000,color:'red'});scene.effect='snow';scene.camera='dolly';
+ const out=makeCandidate('creative-plan',base,{title:base.title,premise:base.premise,script:base.script,scenes:[scene]},null).scenes[0];
+ assert.deepEqual([out.actors[0].prop,out.actors[0].scale,out.actors[0].seed,out.effect,out.camera],['none',1.35,999,'none','static']);
+ assert.match(out.actors[0].color,/^#/);
+});
