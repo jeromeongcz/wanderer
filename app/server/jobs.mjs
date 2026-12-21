@@ -5,7 +5,7 @@ import {rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {createProviders,safeProviderDetail} from './providers/adapters.mjs';
 import {makeCandidate,candidateChanges} from '../shared/candidates.mjs';
-import {initialPlanSchema,normalizeInitialPlan,normalizeStoryboardScene,normalizeStoryboardBeats} from './initial-plan.mjs';
+import {initialPlanSchema,normalizeInitialPlan,normalizeStoryboardScene,normalizeStoryboardBeats,lookSchema,normalizeLook} from './initial-plan.mjs';
 import {replySchema,planSchema,parseReply,addReply} from './discovery.mjs';
 import {fault} from './store.mjs';
 export const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -64,7 +64,7 @@ export function createJobs({store,dir,providers=createProviders(),renderWorker,c
     if(!models.some(m=>m.id===route.model&&m.reasoning.includes(route.reasoning)))throw fault(400,'The selected model/reasoning is no longer supported');
     if(signal.aborted)throw Error('Cancelled');checkSnapshot(j,p);if(store.pref('limit:'+route.provider,null))throw limited();
     store.updateJob(id,{stage:j.process==='initial-plan'?(p.mode==='research'?'Researching story and planning storyboard':'Developing story and storyboard')+' · '+route.provider:j.process==='storyboard-beats'?'Regenerating scene actions from approved storyboard · '+route.provider:j.process==='storyboard-scene'?'Generating scene from approved storyboard · '+route.provider:'Waiting for '+route.provider});
-    const schema=j.process==='discovery'?replySchema:j.process==='initial-plan'?initialPlanSchema:planSchema,method=p.mode==='research'?'research':'generate';
+    const schema=j.process==='discovery'?replySchema:j.process==='initial-plan'?initialPlanSchema:j.process==='reference-design'?lookSchema:planSchema,method=p.mode==='research'?'research':'generate';
     if(method==='research'&&(route.provider!=='Claude Code'||!adapter.research))throw fault(400,'Verified research is available only with Claude Code');
     const answer=await adapter[method](route,p.prompt,schema,route.provider==='OpenRouter Free'?6000:null,signal);
     if(signal.aborted)throw Error('Cancelled');
@@ -78,6 +78,8 @@ export function createJobs({store,dir,providers=createProviders(),renderWorker,c
      store.updateJob(id,{stage:'Validating story, cast, scenes and speech'});
      const proposed=normalizeInitialPlan(p.project,answer.result,p,id,answer.sources??[],store.assets());
      result={candidate:proposed,changeCount:candidateChanges(p.project,proposed).length,projectId:p.projectId,revision:p.revision,mode:p.mode,targetDuration:p.targetDuration};
+    }else if(j.process==='reference-design'){
+     result={look:normalizeLook(answer.result),refKey:p.key,projectId:p.projectId};
     }else if(j.process==='storyboard-beats'){
      store.updateJob(id,{stage:'Validating planned actions against storyboard'});
      const candidate=normalizeStoryboardBeats(p.project,answer.result,p.sceneId,store.assets());

@@ -52,7 +52,7 @@ export function Storyboard({project,sceneId,onSelect,onApprove,onCreative,onProd
  return <div className="section-stack storyboard">
   {!review&&<section className="panel storyboard-status">
    <div><b>{locked?'Approved storyboard':'Draft storyboard'}</b> <small>{scenes.length} scenes · {time(scenes.reduce((n,s)=>n+s.duration,0))} · {artStyleInfo(project).label}</small><p>{locked?'Scene generation uses this saved snapshot.':'Review each scene, then approve the storyboard.'}</p></div>
-   <div className="line wrap"><button onClick={onCreative}>Back to Creative Studio</button>{!locked&&<button className="primary" disabled={busy} onClick={onApprove}>Approve storyboard</button>}{locked&&<button className="primary" onClick={()=>onProduce(selected.id)}>Open Scene Production <Icon name="arrow" size={16}/></button>}</div>
+   <div className="line wrap"><button onClick={onCreative}>Back to Creative Studio</button>{!locked&&<button className="primary" disabled={busy} onClick={onApprove}>Approve storyboard</button>}{locked&&<button className="primary" onClick={()=>onProduce(selected.id)}>Continue to production <Icon name="arrow" size={16}/></button>}</div>
   </section>}
   <div className="storyboard-layout">
    <div className="panel storyboard-scenes"><small className="storyboard-label">Scene sequence</small>{scenes.map((s,i)=><button key={s.id} type="button" className={'storyboard-scene'+(selected.id===s.id?' selected':'')} aria-pressed={selected.id===s.id} onClick={()=>choose(s.id)}><span className="scene-index">{i+1}</span><span><strong>{s.title}</strong><small>{time(offsets[i])} – {time(offsets[i]+s.duration)} · {s.actors.length} cast · {s.actions.length} actions</small></span></button>)}</div>

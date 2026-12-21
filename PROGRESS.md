@@ -138,3 +138,8 @@
 - Scene Production offers **Generate with AI** and **Use approved storyboard plan (no AI)**. The non-AI option sets the scene from the approved snapshot without calling a provider.
 - Tests: 43 pass, including beats normalization, the duration guard and apply invalidation. Chrome check: Storyboard has no preview and shows Regenerate/Refine; Scene Production shows both generation options.
 - Not verified: the AI regeneration itself (no provider route is configured here, and it may use paid inference).
+
+## 2026-12-21 — References stage
+- New stage after Storyboard: one reference per character, environment, object and effect in the approved storyboard. Scene Production, scene generation and scene approval need all of them approved, and a scene that drifts from them cannot be approved.
+- Character looks can be edited or suggested by AI (Scene Direction route). Environments, objects and effects are the engine's built-in ones; no new artwork is generated.
+- Tests: 45 pass. Chrome check: production blocked, five sample references approved, production opened. Design with AI has not been run against a provider.

@@ -1,3 +1,4 @@
+import {referencesOf,pendingReferences,sceneDrift} from '../shared/references.mjs';
 import {artStyleOf} from '../shared/art-styles.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomUUID} from 'node:crypto';
@@ -55,7 +56,7 @@ export function createStore(dir,emit=()=>{}){
  function requireProject(id,rev){const p=project(id);if(!p)throw fault(404,'Project not found');if(rev!==p.revision)throw fault(409,'Project changed in another tab. Reload before saving.');return p}
  function persistProject(before,data){const t=now(),next=before.revision+1;const result=run('UPDATE projects SET revision=?,data=?,updated=? WHERE id=? AND revision=?',next,encode(data),t,before.id,before.revision);if(result.changes!==1)throw fault(409,'Project changed. Reload.');run('INSERT INTO project_versions VALUES (?,?,?,?)',before.id,next,encode(data),t);return project(before.id)}
  function createProject(input){
-  const data=clearApprovals(validateProject({...input,storyboard:undefined})),id=newId(),t=now();tx(()=>{run('INSERT INTO projects VALUES (?,?,?,?,?)',id,1,encode(data),t,t);run('INSERT INTO project_versions VALUES (?,?,?,?)',id,1,encode(data),t)});emit('workspace');return project(id);
+  const data=clearApprovals(validateProject({...input,storyboard:undefined,references:undefined})),id=newId(),t=now();tx(()=>{run('INSERT INTO projects VALUES (?,?,?,?,?)',id,1,encode(data),t,t);run('INSERT INTO project_versions VALUES (?,?,?,?)',id,1,encode(data),t)});emit('workspace');return project(id);
  }
  function updateProject(id,rev,input){
   const validated=validateProject(input);const p=tx(()=>{
@@ -64,6 +65,8 @@ export function createStore(dir,emit=()=>{}){
    // Storyboards are approved server-side snapshots, not client-settable approval data.
    if(before.storyboard&&!storyChanged&&!layoutChanged)validated.storyboard=before.storyboard;
    else delete validated.storyboard;
+   // Reference approvals are server-owned; a changed look no longer matches its signature.
+   delete validated.references;if(before.references)validated.references=before.references;
    validated.scenes=validated.scenes.map(s=>{const old=before.scenes.find(x=>x.id===s.id);return {...s,approved:!!(old?.approved&&!storyChanged&&!outputChanged&&equals(sceneKey(old),sceneKey(s)))};});
    return persistProject(before,validated);
   });emit('workspace');return p;
@@ -78,15 +81,27 @@ export function createStore(dir,emit=()=>{}){
    return persistProject(before,validateProject(data));
   });
  }
- function approve(id,rev,scope){
-  const result=tx(()=>{const p=requireProject(id,rev),data=validateProject(p);
-   if(scope==='creative'){data.approved=true}
+ function approve(id,rev,scope,look){
+  const result=tx(()=>{const p=requireProject(id,rev);let data=validateProject(p);
+   if(String(scope).startsWith('ref:')){
+    if(!data.storyboard)throw fault(409,'Approve the storyboard first');
+    const key=String(scope).slice(4);let ref=referencesOf(data).find(r=>r.key===key);if(!ref)throw fault(404,'Reference not found');
+    if(look&&ref.type==='character'){
+     const next=Object.fromEntries(['color','scale','seed','prop','old'].filter(k=>look[k]!==undefined).map(k=>[k,look[k]]));
+     const restyle=s=>({...s,actors:s.actors.map(a=>a.id===ref.id?{...a,...next}:a)});
+     data.scenes=data.scenes.map(s=>{const n=restyle(s);return equals(n,s)?s:{...n,approved:false}});
+     data.storyboard={...data.storyboard,scenes:data.storyboard.scenes.map(restyle)};
+     data=validateProject(data);ref=referencesOf(data).find(r=>r.key===key);
+    }
+    data.references={...data.references,[key]:ref.signature};
+   }
+   else if(scope==='creative'){data.approved=true}
    else if(scope==='storyboard'){
     const ready=readiness(data,assets());if(ready.blockers.length)throw fault(400,ready.blockers.join('; '));
     if(!data.scenes.some(s=>s.actors.length))throw fault(400,'Plan at least one character before approving the storyboard');
     data.storyboard={sourceRevision:p.revision,scenes:data.scenes.map(s=>({...s,approved:false}))};data.approved=true;
    }
-   else{if(!data.approved)throw fault(409,'Approve the storyboard before approving scenes');if(data.initialResearch&&!data.storyboard)throw fault(409,'Approve the storyboard before approving scenes');const s=data.scenes.find(x=>x.id===scope);if(!s)throw fault(404,'Scene not found');const ready=readiness({...data,scenes:[s]},assets());if(ready.blockers.length)throw fault(400,ready.blockers.join('; '));s.approved=true;}
+   else{if(!data.approved)throw fault(409,'Approve the storyboard before approving scenes');if(data.initialResearch&&!data.storyboard)throw fault(409,'Approve the storyboard before approving scenes');const s=data.scenes.find(x=>x.id===scope);if(!s)throw fault(404,'Scene not found');if(data.storyboard){if(pendingReferences(data).length)throw fault(409,'Approve all references before approving scenes');const drift=sceneDrift(data,s);if(drift.length)throw fault(409,'Scene no longer matches the approved references: '+drift.join(', '));}const ready=readiness({...data,scenes:[s]},assets());if(ready.blockers.length)throw fault(400,ready.blockers.join('; '));s.approved=true;}
    return persistProject(p,data);
   });emit('workspace');return result;
  }

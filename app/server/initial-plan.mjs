@@ -1,3 +1,4 @@
+import {referencesOf,pendingReferences} from '../shared/references.mjs';
 import {planSchema} from './discovery.mjs';
 import {artStyleInfo,artStyleOf} from '../shared/art-styles.mjs';
 import {motionRules,validateProject,makeProject,durationOf,readiness,motions,environments,effects,cameras} from '../shared/domain.mjs';
@@ -59,8 +60,9 @@ export function normalizeInitialPlan(project,raw,spec,jobId,returnedSources=[],a
 }
 
 // Production is generated from an approved storyboard snapshot, not from mutable scene edits.
-export function storyboardSceneInput(project,sceneId,instruction=''){
+export function storyboardSceneInput(project,sceneId,instruction='',needReferences=true){
  if(!project.approved||!project.storyboard)throw fault(409,'Approve the storyboard first');
+ if(needReferences&&pendingReferences(project).length)throw fault(409,'Approve all references before scene production');
  const planned=project.storyboard.scenes.find(s=>s.id===sceneId),current=project.scenes.find(s=>s.id===sceneId);
  if(!planned||!current)throw fault(400,'Choose a storyboard scene');
  const slim=s=>({...s,music:undefined,approved:undefined,cues:s.cues.map(({assetId,envelope,volume,...c})=>c)});
@@ -75,8 +77,20 @@ export function storyboardSceneInput(project,sceneId,instruction=''){
  return {prompt,planned};
 }
 // Regenerate only the planned actions of one storyboard scene; title, timing, place, cast, speech stay fixed.
+// A reference design only suggests a character's look; approving it is a separate user action.
+export const lookSchema={type:'object',additionalProperties:false,required:['color','scale','seed','prop','old'],properties:{color:{type:'string'},scale:{type:'number'},seed:{type:'integer'},prop:{type:'string',enum:['none','bag']},old:{type:'boolean'}}};
+export function referenceDesignInput(project,key,instruction=''){
+ const ref=referencesOf(project).find(r=>r.key===key&&r.type==='character');
+ if(!ref)throw fault(400,'Choose a storyboard character');
+ return {ref,prompt:'Design the look of one stickman character for visual continuity. color is a #rrggbb shirt color, scale 0.5 to 1.35, seed 0 to 999 varies the face, prop is none or bag, old is true for an older character. Story: '+JSON.stringify({title:project.title,premise:project.premise})+'. Current look: '+JSON.stringify(ref.look)+'. User request: '+instruction.slice(0,1000)+'. Return JSON matching '+JSON.stringify(lookSchema)};
+}
+export function normalizeLook(raw){
+ if(typeof raw==='string')try{raw=JSON.parse(raw)}catch{throw Error('Design was not valid JSON')}
+ if(!/^#[0-9a-f]{6}$/i.test(raw?.color)||!(raw.scale>=.5&&raw.scale<=1.35)||!(Number.isInteger(raw.seed)&&raw.seed>=0&&raw.seed<=999)||!['none','bag'].includes(raw.prop)||typeof raw.old!=='boolean')throw Error('Design is outside the supported character options');
+ return {color:raw.color,scale:raw.scale,seed:raw.seed,prop:raw.prop,old:raw.old};
+}
 export function storyboardBeatsInput(project,sceneId,instruction=''){
- return storyboardSceneInput(project,sceneId,'Revise ONLY the planned actions (movement and gestures) of this scene. Keep title, duration, environment, effect, camera, cast, narration and speech exactly as they are. '+instruction.slice(0,3000));
+ return storyboardSceneInput(project,sceneId,'Revise ONLY the planned actions (movement and gestures) of this scene. Keep title, duration, environment, effect, camera, cast, narration and speech exactly as they are. '+instruction.slice(0,3000),false);
 }
 export function normalizeStoryboardBeats(project,raw,sceneId,assets=[]){
  if(typeof raw==='string')try{raw=JSON.parse(raw)}catch{throw Error('Scene plan was not valid JSON')}

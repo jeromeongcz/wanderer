@@ -1,5 +1,5 @@
 import {artStyleIds} from './art-styles.mjs';
-export const workflowStages=[{id:0,label:'Creative Studio'},{id:4,label:'Storyboard'},{id:1,label:'Scene Production'},{id:2,label:'Audio & Composition'},{id:3,label:'Preview & Export'}];
+export const workflowStages=[{id:0,label:'Creative Studio'},{id:4,label:'Storyboard'},{id:5,label:'References'},{id:1,label:'Scene Production'},{id:2,label:'Audio & Composition'},{id:3,label:'Preview & Export'}];
 export const planningModes=['development','research'];
 export const planningStoryTypes=['Fiction','Fact-based','Folklore','Adaptation'];
 export const findingKinds=['Unverified','Folklore','Speculation','Creative direction'];

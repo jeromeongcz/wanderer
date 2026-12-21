@@ -1,3 +1,4 @@
+import {referencesOf} from '../app/shared/references.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
@@ -16,7 +17,7 @@ const waitFor=async fn=>{for(let i=0;i<200;i++){if(fn())return;await new Promise
 const setup=async fn=>{const dir=await mkdtemp(join(tmpdir(),'wanderer-planning-')),store=createStore(dir);try{await fn(store,dir)}finally{store.close();await rm(dir,{recursive:true,force:true})}};
 
 test('Storyboard uses a new stable stage ID without shifting existing saved stages',()=>{
- assert.deepEqual(workflowStages.map(s=>s.id),[0,4,1,2,3]);for(const stage of [0,1,2,3,4])assert.equal(validateProject({...sampleProject(),stage}).stage,stage);
+ assert.deepEqual(workflowStages.map(s=>s.id),[0,4,5,1,2,3]);for(const stage of [0,1,2,3,4,5])assert.equal(validateProject({...sampleProject(),stage}).stage,stage);
 });
 test('initial request uses premise, language, artwork, exact duration, supported rig and explicit research mode',()=>{
  const p=initialDraft(request);assert.equal(p.approved,false);assert.equal(p.scenes[0].actors.length,0);assert.equal(p.script,'');
@@ -46,6 +47,7 @@ test('one initial AI job produces a reviewable candidate with research, never si
  // Production edit cannot change the approved storyboard, including via fabricated client data.
  p.scenes[0].actors[0].x=-2.5;p.storyboard.scenes[0].actors[0].color='#ff0000';p=store.updateProject(p.id,p.revision,p);
  assert.deepEqual(p.storyboard,locked);assert.ok(p.approved);
+ assert.throws(()=>storyboardSceneInput(p,p.scenes[0].id),/references/);for(const r of referencesOf(p))p=store.approve(p.id,p.revision,'ref:'+r.key);
  const scene=p.scenes[0].id,spec2=storyboardSceneInput(p,scene);
  assert.match(spec2.prompt,/Approved storyboard scene/);assert.match(spec2.prompt,/graphic-novel|Graphic Novel/);
  const proposed=rawPlan();proposed.scenes[0].actors[0].x=-2.4;

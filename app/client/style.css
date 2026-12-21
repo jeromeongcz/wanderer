@@ -81,10 +81,10 @@
 .scene-generation{min-width:0;overflow-wrap:anywhere}
 @media(max-width:1280px){.storyboard-layout{grid-template-columns:minmax(150px,220px) minmax(0,1fr)}.storyboard-info{grid-column:1/-1}}
 @media(max-width:700px){.storyboard-layout{grid-template-columns:minmax(0,1fr)}.storyboard-info{grid-column:auto}.storyboard-scenes{max-height:300px;overflow-y:auto}}
-.stepper.five-stages{grid-template-columns:repeat(5,minmax(0,1fr))}
+.stepper.five-stages{grid-template-columns:repeat(6,minmax(0,1fr))}
 .stepper.five-stages button{min-width:0}
 .stepper.five-stages b{overflow-wrap:anywhere}
-@media(max-width:700px){.stepper.five-stages{grid-template-columns:repeat(2,minmax(0,1fr))}.stepper.five-stages button:last-child{grid-column:1/-1}}
+@media(max-width:700px){.stepper.five-stages{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Compact storyboard: two columns, one status bar, inline facts, chips and lists. */
 .storyboard{gap:10px}
