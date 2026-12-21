@@ -68,6 +68,16 @@ export function createStore(dir,emit=()=>{}){
    return persistProject(before,validated);
   });emit('workspace');return p;
  }
+ function applySceneBeats(id,rev,sceneId,actions){
+  if(!Array.isArray(actions))throw fault(400,'Regenerated scene has no actions');
+  return tx(()=>{const before=requireProject(id,rev),data=structuredClone(before);
+   if(!data.storyboard)throw fault(409,'Approve the storyboard first');
+   const idx=data.storyboard.scenes.findIndex(s=>s.id===sceneId);if(idx<0)throw fault(400,'Choose a storyboard scene');
+   data.storyboard.scenes[idx]={...data.storyboard.scenes[idx],actions};
+   data.scenes=data.scenes.map(s=>s.id===sceneId?{...s,actions,approved:false}:s);
+   return persistProject(before,validateProject(data));
+  });
+ }
  function approve(id,rev,scope){
   const result=tx(()=>{const p=requireProject(id,rev),data=validateProject(p);
    if(scope==='creative'){data.approved=true}
@@ -123,7 +133,7 @@ export function createStore(dir,emit=()=>{}){
  const assets=()=>all('SELECT data FROM assets').map(r=>parse(r.data));
  const addExport=a=>{run('INSERT INTO exports VALUES (?,?,?)',a.id,encode(a),a.created);};
  if(!pref('initialSampleCreated',false)){createProject(sampleProject());setPref('initialSampleCreated',true);}
- return {db,project,createProject,updateProject,approve,projects:()=>all('SELECT * FROM projects ORDER BY updated DESC').map(projectRow),
+ return {db,project,createProject,updateProject,approve,applySceneBeats,projects:()=>all('SELECT * FROM projects ORDER BY updated DESC').map(projectRow),
   versions:id=>all('SELECT revision,created FROM project_versions WHERE project_id=? ORDER BY revision DESC',id),
   version:(id,rev)=>{const r=get('SELECT revision,created,data FROM project_versions WHERE project_id=? AND revision=?',id,rev);return r&&{...r,data:parse(r.data)}},
   deleteProject(id){run('DELETE FROM projects WHERE id=?',id);emit('workspace')},pref,setPref,job,jobPayload,latestInitialPlan,jobs:visibleJobs,jobHistory:jobs,jobCount,failedUploads:()=>all("SELECT * FROM jobs WHERE process='upload' AND state IN ('interrupted','failed','cancelled')").map(jobRow),activeJobs,createJob,updateJob,notice,

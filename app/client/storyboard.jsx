@@ -1,8 +1,6 @@
 import React,{useMemo,useState} from 'react';
-import {Preview} from './scene.jsx';
 import {artStyleInfo} from '../shared/art-styles.mjs';
 import {researchIsStale,safeSource} from '../shared/planning.mjs';
-import {durationOf} from '../shared/domain.mjs';
 import {Icon} from './icons.jsx';
 
 const label=v=>v.replaceAll('-',' ');
@@ -20,7 +18,7 @@ export function ResearchNotes({project}){
 function CastSummary({scene}){
  return scene.actors.length?<div className="storyboard-cast">{scene.actors.map(a=><div key={a.id} className="storyboard-actor"><i style={{background:a.color}}/><div><strong>{a.name}</strong><small>{a.old?'Older':'Younger'} · {a.scale.toFixed(2)}× · {a.prop==='bag'?'Bag':'No prop'}</small></div></div>)}</div>:<p className="empty">No cast planned.</p>;
 }
-function SceneDetails({scene}){
+export function SceneDetails({scene}){
  const actorName=id=>scene.actors.find(a=>a.id===id)?.name||(id==='narrator'?'Narrator':id);
  const actions=[...scene.actions].sort((a,b)=>a.start-b.start),cues=[...scene.cues].sort((a,b)=>a.start-b.start);
  return <div className="section-stack storyboard-details">
@@ -31,20 +29,41 @@ function SceneDetails({scene}){
   {scene.caption&&<p><b>Caption:</b> {scene.caption}</p>}
  </div>;
 }
-export function Storyboard({project,assets=[],sceneId,onSelect,onApprove,onCreative,onProduce,busy=false,review=false,editor=null}){
+function SceneActions({scene,productionApproved,busy,job,canReview,onRegenerate,onReview}){
+ const [instruction,setInstruction]=useState('');
+ const running=['queued','running','paused'].includes(job?.state);
+ return <div className="subcard section-stack scene-actions">
+  <h4>Scene actions</h4>
+  <small>{productionApproved?'This scene is approved in Scene Production. New actions need approval there again.':'Approve this scene in Scene Production once its actions are final.'}</small>
+  <textarea rows={2} aria-label="Refinement instruction" placeholder="Optional for Refine, for example: slower walk, pause before the line" value={instruction} onChange={e=>setInstruction(e.target.value)}/>
+  <div className="line wrap">
+   <button disabled={busy||running} onClick={()=>onRegenerate(scene.id,'')}>Regenerate</button>
+   <button disabled={busy||running||!instruction.trim()} onClick={()=>onRegenerate(scene.id,instruction.trim())}>Refine</button>
+   {job&&<span className="tag">{running?job.stage:job.state}</span>}
+   {canReview&&<button className="small" disabled={busy} onClick={()=>onReview(job)}>Review new actions</button>}
+  </div>
+  {job&&['failed','cancelled','interrupted','limit'].includes(job.state)&&<small>{job.detail}</small>}
+ </div>;
+}
+export function Storyboard({project,sceneId,onSelect,onApprove,onCreative,onProduce,onRegenerate,onReview,regenerationJob=null,busy=false,review=false}){
  const [local,setLocal]=useState(''),scenes=project.storyboard&&!review?project.storyboard.scenes:project.scenes;
  const selected=scenes.find(s=>s.id===(onSelect?sceneId:local))||scenes[0];
  const choose=id=>onSelect?onSelect(id):setLocal(id);
  const offsets=useMemo(()=>{let offset=0;return scenes.map(s=>{const from=offset;offset+=s.duration;return from})},[scenes]);
  if(!selected)return <p className="empty">No scenes planned yet.</p>;
  const locked=!!project.storyboard&&!review;
+ const canReview=!!regenerationJob?.result?.hasCandidate&&regenerationJob.result.revision===project.revision&&regenerationJob.result.sceneId===selected.id;
  return <div className="section-stack storyboard">
   {!review&&<div className="page-heading"><div><h2>Storyboard</h2><p>{scenes.length} scenes · {time(scenes.reduce((n,s)=>n+s.duration,0))} · {artStyleInfo(project).label}</p></div><span className={'tag '+(locked?'good':'')}>{locked?'Approved storyboard':'Draft storyboard'}</span></div>}
-  {!review&&<section className="panel line wrap"><div><b>{locked?'Approved storyboard is the production reference':'Review the scene plan before production'}</b><p>{locked?'Scene generation uses this saved snapshot. Production edits do not rewrite it.':'Check the visuals, cast, actions and narration for each scene.'}</p></div><div className="line wrap"><button onClick={onCreative}>Back to Creative Studio</button>{!locked&&<button className="primary" disabled={busy} onClick={onApprove}>Approve storyboard</button>}{locked&&<button className="primary" onClick={()=>onProduce(selected.id)}>Open scene production <Icon name="arrow" size={16}/></button>}</div></section>}
-  <div className="storyboard-layout"><div className="panel section-stack storyboard-scenes"><h3>Scene sequence</h3>{scenes.map((s,i)=><button key={s.id} type="button" className={'storyboard-scene'+(selected.id===s.id?' selected':'')} aria-pressed={selected.id===s.id} onClick={()=>choose(s.id)}><span className="scene-index">{i+1}</span><span><strong>{s.title}</strong><small>{time(offsets[i])} – {time(offsets[i]+s.duration)}</small><small>{s.environment} · {s.actors.length} cast · {s.actions.length} actions · {s.cues.length} cues</small></span><Icon name="chevron" size={15}/></button>)}</div>
-   <section className="panel section-stack storyboard-preview"><div className="line wrap"><h3>{selected.title}</h3><span className="tag">{time(selected.duration)}</span></div><Preview key={selected.id} project={{...project,storyboard:undefined,scenes:[selected]}} assets={assets}/><small>Live storyboard preview · scrub or play the planned actions.</small>{!review&&locked&&<button onClick={()=>onProduce(selected.id)}>Generate / edit this scene <Icon name="arrow" size={16}/></button>}</section>
-   <section className="panel section-stack storyboard-info"><h3>Scene plan</h3><SceneDetails scene={selected}/></section>
+  {!review&&<section className="panel line wrap"><div><b>{locked?'Approved storyboard is the production reference':'Review the scene plan before production'}</b><p>{locked?'Scene generation uses this saved snapshot. Regenerating a scene replaces only its planned actions after you review them.':'Check the cast, actions and narration for each scene.'}</p></div><div className="line wrap"><button onClick={onCreative}>Back to Creative Studio</button>{!locked&&<button className="primary" disabled={busy} onClick={onApprove}>Approve storyboard</button>}{locked&&<button className="primary" onClick={()=>onProduce(selected.id)}>Open Scene Production <Icon name="arrow" size={16}/></button>}</div></section>}
+  <div className="storyboard-layout">
+   <div className="panel section-stack storyboard-scenes"><h3>Scene sequence</h3>{scenes.map((s,i)=><button key={s.id} type="button" className={'storyboard-scene'+(selected.id===s.id?' selected':'')} aria-pressed={selected.id===s.id} onClick={()=>choose(s.id)}><span className="scene-index">{i+1}</span><span><strong>{s.title}</strong><small>{time(offsets[i])} – {time(offsets[i]+s.duration)}</small><small>{s.environment} · {s.actors.length} cast · {s.actions.length} actions · {s.cues.length} cues</small></span><Icon name="chevron" size={15}/></button>)}</div>
+   <section className="panel section-stack storyboard-info">
+    <div className="line wrap"><h3>{selected.title}</h3><span className="tag">{time(selected.duration)}</span></div>
+    <SceneDetails scene={selected}/>
+    {!review&&locked&&<SceneActions scene={selected} productionApproved={!!project.scenes.find(s=>s.id===selected.id)?.approved} busy={busy} job={regenerationJob} canReview={canReview} onRegenerate={onRegenerate} onReview={onReview}/>}
+    {!review&&locked&&<button onClick={()=>onProduce(selected.id)}>Open in Scene Production <Icon name="arrow" size={16}/></button>}
+   </section>
   </div>
-  {!review&&editor&&<section className="storyboard-editor"><h3>Approve and edit scenes</h3>{editor}</section>}
  </div>;
 }

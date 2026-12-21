@@ -12,7 +12,7 @@ import {artStyles} from '../shared/art-styles.mjs';
 import {createStore,newId,fault} from './store.mjs';
 import {createJobs,hash} from './jobs.mjs';
 import {newConversation,addMessage,addReply,parseReply,discoveryPrompt,creativePrompt,storyTypes} from './discovery.mjs';
-import {initialDraft,initialPlanInput,storyboardSceneInput} from './initial-plan.mjs';
+import {initialDraft,initialPlanInput,storyboardSceneInput,storyboardBeatsInput} from './initial-plan.mjs';
 import {validateProject,makeProject,readiness,processes,ID} from '../shared/domain.mjs';
 
 import {applyCandidateChanges,candidateChanges} from '../shared/candidates.mjs';
@@ -111,7 +111,7 @@ const server=http.createServer(async(req,res)=>{
    catch(e){return json(res,201,{project:p,job:null,error:'Draft saved, but the planning job could not be queued. Open Creative Studio and try planning again.'})}
   }
   if(path==='/api/projects'&&m==='POST'){const b=await body(req);return json(res,201,store.createProject(b.project??makeProject(b.title||'Untitled story')))}
-  let match=/^\/api\/projects\/([\w-]+)(?:\/(versions|approve|render|generate|apply|restore|clone|initial-plan|generate-scene))?$/.exec(path);
+  let match=/^\/api\/projects\/([\w-]+)(?:\/(versions|approve|render|generate|apply|restore|clone|initial-plan|generate-scene|regenerate-scene|apply-scene-beats))?$/.exec(path);
   if(match){const id=safeId(match[1]),op=match[2];let p=store.project(id);if(!p)throw fault(404,'Project not found');
    if(m==='GET'&&!op)return json(res,200,p);if(m==='GET'&&op==='versions')return json(res,200,store.versions(id));if(m==='GET'&&op==='initial-plan')return json(res,200,jobSummary(store.latestInitialPlan(id))??null);
    if(m==='DELETE'&&!op){if(store.activeJobs().some(j=>j.scope?.id===id))throw fault(409,'Cancel active project jobs first');store.deleteProject(id);return json(res,200,{ok:true})}
@@ -131,6 +131,13 @@ const server=http.createServer(async(req,res)=>{
      const spec=initialPlanInput(p,b.mode,b.targetDuration),route=confirmedDisplayedRoute(b,'creative-plan',spec.mode);
      return json(res,202,jobSummary(startInitialPlan(p,b,spec,route)));
     }
+    if(op==='regenerate-scene'){
+     if(b.revision!==p.revision)throw fault(409,'Save the project before regenerating a scene');
+     const sceneId=safeId(b.sceneId),spec=storyboardBeatsInput(p,sceneId,limitedText(b.instruction,3000)),route=confirmedDisplayedRoute(b,'scene-direction');
+     const payload={project:p,projectId:id,revision:p.revision,sceneId,prompt:spec.prompt};
+     return json(res,202,jobSummary(runner.submit('storyboard-beats',payload,{name:'Regenerate scene actions · '+spec.planned.title,scope:{type:'project',id,sceneId},key:hash([payload,route]),route})));
+    }
+    if(op==='apply-scene-beats'){const j=store.job(safeId(b.jobId));if(j?.state!=='completed'||j.process!=='storyboard-beats'||j.result?.projectId!==id||j.result.revision!==p.revision||!j.result.candidate||b.revision!==p.revision)throw fault(409,'Regenerated scene is missing or outdated; regenerate it again');return json(res,200,store.applySceneBeats(id,p.revision,j.result.sceneId,j.result.candidate.scenes.find(s=>s.id===j.result.sceneId)?.actions))}
     if(op==='generate-scene'){
      if(b.revision!==p.revision)throw fault(409,'Save the project before scene generation');
      const sceneId=safeId(b.sceneId),spec=storyboardSceneInput(p,sceneId,limitedText(b.instruction,4000)),route=confirmedDisplayedRoute(b,'scene-direction');

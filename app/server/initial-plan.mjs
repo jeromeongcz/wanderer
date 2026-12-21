@@ -74,6 +74,25 @@ export function storyboardSceneInput(project,sceneId,instruction=''){
  if(prompt.length>120000)throw fault(400,'Storyboard scope is too large; shorten the script before generation');
  return {prompt,planned};
 }
+// Regenerate only the planned actions of one storyboard scene; title, timing, place, cast, speech stay fixed.
+export function storyboardBeatsInput(project,sceneId,instruction=''){
+ return storyboardSceneInput(project,sceneId,'Revise ONLY the planned actions (movement and gestures) of this scene. Keep title, duration, environment, effect, camera, cast, narration and speech exactly as they are. '+instruction.slice(0,3000));
+}
+export function normalizeStoryboardBeats(project,raw,sceneId,assets=[]){
+ if(typeof raw==='string')try{raw=JSON.parse(raw)}catch{throw Error('Scene plan was not valid JSON')}
+ const planned=project.storyboard?.scenes.find(s=>s.id===sceneId);
+ if(!planned)throw Error('Approved storyboard scene missing');
+ if(raw?.scenes?.length!==1||raw.scenes[0]?.id!==sceneId)throw Error('Generate exactly the selected storyboard scene');
+ const proposed=makeCandidate('scene-direction',project,raw,sceneId),s=proposed.scenes.find(x=>x.id===sceneId);
+ if(s.title!==planned.title||s.duration!==planned.duration||s.environment!==planned.environment||s.effect!==planned.effect||s.camera!==planned.camera)throw Error('Regenerated scene changed title, duration, location, effect or camera');
+ const signature=a=>JSON.stringify([a.id,a.name,a.old,a.color,a.scale,a.seed,a.prop]);
+ if(s.actors.length!==planned.actors.length||planned.actors.some(a=>!s.actors.some(b=>signature(a)===signature(b))))throw Error('Regenerated scene changed character identities or appearance');
+ const speech=c=>JSON.stringify([c.id,c.speaker,c.text,c.start,c.duration]);
+ if(s.cues.length!==planned.cues.length||planned.cues.some(c=>!s.cues.some(b=>speech(c)===speech(b))))throw Error('Regenerated scene changed narration, dialogue or timing');
+ const ready=readiness({...project,scenes:[s]},assets);if(ready.blockers.length)throw Error('Invalid production scene: '+ready.blockers.join('; '));
+ // Only the scene's planned actions change; everything else in the live project stays as it is.
+ return {...project,scenes:project.scenes.map(x=>x.id===sceneId?{...x,actions:s.actions,approved:false}:x)};
+}
 export function normalizeStoryboardScene(project,raw,sceneId,assets=[]){
  if(typeof raw==='string')try{raw=JSON.parse(raw)}catch{throw Error('Scene plan was not valid JSON')}
  const planned=project.storyboard?.scenes.find(s=>s.id===sceneId);

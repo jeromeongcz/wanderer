@@ -1,6 +1,6 @@
 # Creative Studio plan
 
-Status: proposal for review. No code changes in this document.
+Status: decided and implemented on feature/stage-plan-implementation. Decisions: storyboard regenerate changes only planned actions; the preview lives only in Scene Production; scene approval lives only in Scene Production.
 
 ## Goal
 

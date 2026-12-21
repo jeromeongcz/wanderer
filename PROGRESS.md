@@ -131,3 +131,10 @@
 - Creative Studio outside a project opens an unsaved blank draft. Nothing is written to the server until the plan is generated or the user saves explicitly; leaving an untouched draft leaves no record, and leaving an edited one asks to discard it.
 - The draft header shows "Not saved yet"; History is disabled for unsaved drafts. Saving a draft creates the project once and adopts its server id and revision.
 - Unit tests (40) and the build pass. A Chrome check confirmed that navigating away from a fresh draft leaves the project count unchanged, and that an explicit save creates exactly one project.
+
+## 2026-12-21 — Storyboard regeneration and Scene Production split
+- Storyboard shows each scene's plan with no preview. Per scene, **Regenerate** (and **Refine** with an instruction) produces a candidate that changes only that scene's planned actions; the storyboard snapshot is updated only after review. Applying a candidate marks that scene unapproved in Scene Production.
+- Scene approval is in Scene Production only. The storyboard keeps whole-storyboard approval.
+- Scene Production offers **Generate with AI** and **Use approved storyboard plan (no AI)**. The non-AI option sets the scene from the approved snapshot without calling a provider.
+- Tests: 43 pass, including beats normalization, the duration guard and apply invalidation. Chrome check: Storyboard has no preview and shows Regenerate/Refine; Scene Production shows both generation options.
+- Not verified: the AI regeneration itself (no provider route is configured here, and it may use paid inference).
