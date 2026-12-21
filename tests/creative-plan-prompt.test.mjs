@@ -23,3 +23,8 @@ test('prompt states the motion rules and errors say where they broke',()=>{
  const p=sampleProject();p.scenes[0].actions=[{id:'stand',subject:'nico',kind:'stand',start:2,duration:1}];
  assert.throws(()=>validateProject(p),/Sit before standing Nico \(scene "Coming home", Nico, at 2s\)/);
 });
+
+test('an untitled story asks the plan for a title, a named one keeps it',()=>{
+ assert.match(creativePrompt({...project,title:'Untitled story'}),/placeholder/);
+ assert.doesNotMatch(creativePrompt(project),/placeholder/);
+});

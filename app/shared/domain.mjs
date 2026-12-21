@@ -26,6 +26,9 @@ export function makeActor(id0='nico',name='Nico',x=-2.7,old=false,color=colors[0
 export function blankScene(id0='scene1',title='Scene 1',duration=9){
  return {id:id0,title,duration,environment:'village',effect:'none',camera:'static',actors:[makeActor()],actions:[],cues:[],caption:'',music:null,approved:false};
 }
+// Placeholder titles an AI plan should replace with one drawn from the story.
+export const isUntitled=title=>/^\s*untitled( story)?\s*$/i.test(title);
+export const namingRule='The current title is only a placeholder: replace it with a short original title (at most 8 words) that fits the story, in the story language.';
 export function makeProject(title='Untitled story'){
  return {title,premise:'',script:'',language:'Tagalog',genre:'Drama',artStyle:DEFAULT_ART_STYLE,format:'9:16',resolution:720,fps:60,stage:0,approved:false,captionMode:'phrase',scenes:[blankScene()]};
 }
