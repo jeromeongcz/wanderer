@@ -1,5 +1,5 @@
 import {makeCandidate} from '../app/shared/candidates.mjs';
-import {sampleProject,validateProject} from '../app/shared/domain.mjs';
+import {makeProject,sampleProject,validateProject} from '../app/shared/domain.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {creativePrompt,discoveryPrompt} from '../app/server/discovery.mjs';
@@ -50,4 +50,11 @@ test('unsupported cosmetic values are cleaned up instead of failing the plan',()
 test('discovery asks for stories already improved and within what the engine can draw',()=>{
  const prompt=discoveryPrompt({messages:[],cards:[]});
  assert.match(prompt,/improve every card/);assert.match(prompt,/village, room, forest, school/);assert.match(prompt,/seconds adding up/);
+});
+
+test('a new story is planned from the selected inputs, not from the placeholder scene',()=>{
+ const p={...makeProject('Ang Ilaw'),premise:'A girl lights a lamp.',genre:'Horror'};p.scenes[0].duration=60;
+ const prompt=creativePrompt(p),input=JSON.parse(inputOf(prompt));
+ assert.equal('scenes' in input,false);assert.equal(input.targetSeconds,60);assert.equal(input.genre,'Horror');assert.doesNotMatch(prompt,/Preserve existing scene/);
+ assert.ok(JSON.parse(inputOf(creativePrompt(sampleProject()))).scenes.length);
 });
