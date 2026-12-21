@@ -115,3 +115,8 @@
 - The Narration & dialogue script field is removed from Story & script. The old script is sent only for script refinement; narration and dialogue now live in scene speech cues.
 - The button needs a premise. Existing candidate application is unchanged; a generated script, if returned, is stored but not shown.
 - Unit tests (40) and the build pass; a Chrome check confirmed the field is gone and the button is disabled without a route.
+
+## 2026-12-21 — Scene approvals and editing in Storyboard
+- The Storyboard now hosts the full scene editor below the preview: Approve scene, Generate Scene when the storyboard is approved, and the Actions, Characters, Environment and Audio tabs with the timeline. It uses the same handlers as Scene Production.
+- Scene Production still exists in the stepper and was not removed; its scene editor is the same component, so both views edit the same data.
+- Unit tests (40) and the build pass; a Chrome check confirmed the editor, Approve scene and the Generate Scene controls render under the Storyboard.

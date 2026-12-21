@@ -31,7 +31,7 @@ function SceneDetails({scene}){
   {scene.caption&&<p><b>Caption:</b> {scene.caption}</p>}
  </div>;
 }
-export function Storyboard({project,assets=[],sceneId,onSelect,onApprove,onCreative,onProduce,busy=false,review=false}){
+export function Storyboard({project,assets=[],sceneId,onSelect,onApprove,onCreative,onProduce,busy=false,review=false,editor=null}){
  const [local,setLocal]=useState(''),scenes=project.storyboard&&!review?project.storyboard.scenes:project.scenes;
  const selected=scenes.find(s=>s.id===(onSelect?sceneId:local))||scenes[0];
  const choose=id=>onSelect?onSelect(id):setLocal(id);
@@ -45,5 +45,6 @@ export function Storyboard({project,assets=[],sceneId,onSelect,onApprove,onCreat
    <section className="panel section-stack storyboard-preview"><div className="line wrap"><h3>{selected.title}</h3><span className="tag">{time(selected.duration)}</span></div><Preview key={selected.id} project={{...project,storyboard:undefined,scenes:[selected]}} assets={assets}/><small>Live storyboard preview · scrub or play the planned actions.</small>{!review&&locked&&<button onClick={()=>onProduce(selected.id)}>Generate / edit this scene <Icon name="arrow" size={16}/></button>}</section>
    <section className="panel section-stack storyboard-info"><h3>Scene plan</h3><SceneDetails scene={selected}/></section>
   </div>
+  {!review&&editor&&<section className="storyboard-editor"><h3>Approve and edit scenes</h3>{editor}</section>}
  </div>;
 }
