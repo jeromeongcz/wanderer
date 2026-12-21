@@ -143,7 +143,7 @@ const server=http.createServer(async(req,res)=>{
     if(op==='design-reference'){
      if(b.revision!==p.revision)throw fault(409,'Save the project before designing a reference');
      const key=limitedText(b.key,100),spec=referenceDesignInput(p,key,limitedText(b.instruction,1000)),route=confirmedDisplayedRoute(b,'scene-direction');
-     const payload={project:p,projectId:id,revision:p.revision,key,prompt:spec.prompt};
+     const payload={project:p,projectId:id,revision:p.revision,key,prompt:spec.prompt,...(spec.ref.model?{kind:'model'}:{})};
      return json(res,202,jobSummary(runner.submit('reference-design',payload,{name:'Design reference · '+spec.ref.name,scope:{type:'project',id,refKey:key},key:hash([payload,route]),route})));
     }
     if(op==='generate-scene'){

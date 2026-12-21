@@ -1,3 +1,4 @@
+import {cleanModels,cleanProps} from './models.mjs';
 import {normalizeInitialResearch} from './planning.mjs';
 import {artStyleIds,artStyleOf,DEFAULT_ART_STYLE,LEGACY_ART_STYLE} from './art-styles.mjs';
 export const ID=/^[a-zA-Z0-9_-]{1,80}$/;
@@ -43,6 +44,7 @@ const channel=k=>['walk','run','sit','stand','turn'].includes(k)?'lower':['wave'
 // Every rule validateProject enforces on actions, for AI prompts.
 export const motionRules='The only object a character can hold is a bag: prop is "bag" or "none". Speech rules: each cue speaker is exactly "narrator" or the id of an actor listed in that same scene, so list every speaking character in that scene\'s actors. Motion rules, per character: a stand needs an earlier sit, and a sit cannot follow another sit without a stand; stand before walking or running; no overlapping actions on one body channel (walk/run/sit/stand/turn; wave/point/shrug; smile/sad/fear); each walk or run needs a targetX different from the current position, at most 1.65*duration*scale away for walk and 3.4*duration*scale for run; minimum seconds '+Object.entries(minimumMotion).map(([k,v])=>k+' '+v).join(', ')+'.';
 export function validateProject(input){
+ const models=cleanModels(input?.models);
  obj(input,'project');
  const scenes=unique(arr(input.scenes,'scenes',60).map((s)=>{
   obj(s,'scene');const duration=num(s.duration,'scene duration',1,120),actors=unique(arr(s.actors,'actors',8).map((a)=>{obj(a,'actor');if(a.id==='narrator')die('Narrator is a reserved speaker ID');return ({
@@ -63,10 +65,11 @@ export function validateProject(input){
    return {id:id(c.id,'cue'),speaker:c.speaker,text:str(c.text,'cue text',3000),start:st,duration:d,assetId:c.assetId?id(c.assetId,'audio asset'):null,volume:num(c.volume??1,'speech volume',0,2),...(Array.isArray(c.envelope)?{envelope:c.envelope.slice(0,2400).map(v=>num(v,'audio envelope',0,1))}:{})};
   }),'cue');
   for(let i=0;i<cues.length;i++)for(let j=i+1;j<cues.length;j++){const a=cues[i],b=cues[j];if(a.start<b.start+b.duration-1e-6&&b.start<a.start+a.duration-1e-6)die('Overlapping speech cues: '+a.id+' and '+b.id+'; schedule one speaker at a time');}
-  return {id:id(s.id,'scene'),title:str(s.title,'scene title',120),duration,environment:enumOf(s.environment,environments,'environment'),effect:enumOf(s.effect??'none',effects,'effect'),camera:enumOf(s.camera??'static',cameras,'camera'),actors,actions,cues,caption:str(s.caption??'','caption',3000,true),music:s.music?{assetId:id(s.music.assetId,'music'),volume:num(s.music.volume??.4,'music volume',0,1)}:null,approved:s.approved===true};
+  return {id:id(s.id,'scene'),title:str(s.title,'scene title',120),duration,environment:enumOf(s.environment,environments,'environment'),effect:enumOf(s.effect??'none',effects,'effect'),camera:enumOf(s.camera??'static',cameras,'camera'),actors,actions,cues,caption:str(s.caption??'','caption',3000,true),...(cleanProps(s.props,models).length?{props:cleanProps(s.props,models)}:{}),music:s.music?{assetId:id(s.music.assetId,'music'),volume:num(s.music.volume??.4,'music volume',0,1)}:null,approved:s.approved===true};
  }),'scene');
  if(!scenes.length)die('At least one scene is required');
  const out={title:str(input.title,'title',150),premise:str(input.premise??'','premise',30000,true),script:str(input.script??'','script',60000,true),language:str(input.language??'Tagalog','language',40),genre:str(input.genre??'Drama','genre',60),artStyle:enumOf(artStyleOf(input),artStyleIds,'artwork style'),format:enumOf(input.format,['9:16','16:9','1:1'],'format'),resolution:enumOf(input.resolution,[720,1080],'resolution'),fps:enumOf(input.fps,[30,60],'frame rate'),stage:Math.round(num(input.stage??0,'stage',0,5)),approved:input.approved===true,captionMode:enumOf(input.captionMode??'phrase',['phrase','word','off'],'caption style'),scenes};
+ if(models.length)out.models=models;
  if(input.initialResearch!=null)try{out.initialResearch=normalizeInitialResearch(input.initialResearch)}catch(e){die(e.message)}
  if(input.references!=null)out.references=Object.fromEntries(Object.entries(obj(input.references,'references')).filter(([,v])=>typeof v==='string'&&v.length<500).slice(0,200));
  if(input.storyboard!=null){

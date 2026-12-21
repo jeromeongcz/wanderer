@@ -1,12 +1,13 @@
 import {referencesOf,pendingReferences} from '../shared/references.mjs';
-import {planSchema} from './discovery.mjs';
+import {planSchema,creativeSchema} from './discovery.mjs';
+import {cleanModels,modelRules,shapesSchema,shapeRules} from '../shared/models.mjs';
 import {artStyleInfo,artStyleOf} from '../shared/art-styles.mjs';
 import {motionRules,isUntitled,namingRule,validateProject,makeProject,durationOf,readiness,motions,environments,effects,cameras} from '../shared/domain.mjs';
 import {planningDuration,planningModes,planningStoryTypes,safeSource,normalizeInitialResearch} from '../shared/planning.mjs';
 import {makeCandidate} from '../shared/candidates.mjs';
 import {fault} from './store.mjs';
 const string={type:'string'};
-export const initialPlanSchema={...planSchema,required:[...planSchema.required,'research'],properties:{...planSchema.properties,research:{type:'object',additionalProperties:false,required:['storyType','summary','visualDirection','findings'],properties:{
+export const initialPlanSchema={...creativeSchema,required:[...creativeSchema.required,'research'],properties:{...creativeSchema.properties,research:{type:'object',additionalProperties:false,required:['storyType','summary','visualDirection','findings'],properties:{
  storyType:{type:'string',enum:planningStoryTypes},summary:string,visualDirection:string,
  findings:{type:'array',items:{type:'object',additionalProperties:false,required:['claim','kind','sources'],properties:{claim:string,kind:{type:'string',enum:['Fact','Folklore','Speculation','Creative direction']},sources:{type:'array',items:string}}}}
 }}}};
@@ -29,7 +30,8 @@ export function initialPlanInput(project,mode,targetDuration){
  mode==='research'?'Use the supported web search tool to research relevant real-world context, folklore or historical details. Cite only URLs returned by search. Separate factual claims needing review from folklore and creative invention; do not fabricate sources.':'Develop story context from the premise and your general knowledge only. No browsing is available in this mode. Do not claim to have researched online, cite URLs or present unverified details as verified facts.',
  'Return research summary, story type, visual direction and up to 8 concise findings plus the complete story script and scenes, in the chosen language ('+project.language+'). Preserve the user title and premise. The art style is '+preset.label+': '+preset.prompt,
  'The storyboard must be directly renderable using the existing 2D stickman engine, not a list of imaginary assets. Define consistent original character IDs and appearance in every scene: name, old=true/false (older/younger look), hex shirt color, scale .5–1.35, seed 0–999, prop none/bag, face -1/1, x position. For a recurring character preserve ID, name, age, color, scale, seed and prop; vary position/facing only. Distinguish characters with these supported visual fields. Avoid overlapping large heads and silhouettes; give actors generous spacing (about 2.7 world units for scale 1).',
- 'Only supported environments: '+environments.join(', ')+'. Only effects: '+effects.join(', ')+'. Cameras: '+cameras.join(', ')+'. State how the selected preset locations represent the story; do not promise custom generated backgrounds or unsupported looks. Include a hook, development and payoff, with an economical sequence of 2–8 scenes depending on target duration. Sum scene durations to exactly '+targetDuration+' seconds; each scene 1–120s. Use accurate absolute seconds within a scene.',
+ modelRules,
+ 'Only supported environments: '+environments.join(', ')+'. Only effects: '+effects.join(', ')+'. Cameras: '+cameras.join(', ')+'. State how the selected preset locations represent the story; draw what they lack as models. Include a hook, development and payoff, with an economical sequence of 2–8 scenes depending on target duration. Sum scene durations to exactly '+targetDuration+' seconds; each scene 1–120s. Use accurate absolute seconds within a scene.',
  'Use only motion presets '+motions.join(', ')+'. Keep movement natural and purposeful: planted feet, walking distance <=1.65*duration*scale, running <=3.4*duration*scale, nonzero destination, no overlapping body-channel actions, sit before stand, stand before moving. '+motionRules+' Use direction left/right, intensity 0–1. All actions and speech cues must end within their scenes. Include at least one actionable motion and actual spoken narration/dialogue; use narrator or existing cast IDs as speaker. Budget no more than 3.5 words per second, allow pauses, and never overlap speech. Cues are caption/rehearsal only until real voices are attached. Do not invent media assets, images, sound files or code. Give unique IDs per scene, stable recurring actor IDs. Use exact schema.',
  'Return only structured JSON. Schema: '+JSON.stringify(initialPlanSchema)
  ].join('\n')};
@@ -82,12 +84,14 @@ export function storyboardSceneInput(project,sceneId,instruction='',needReferenc
 // A reference design only suggests a character's look; approving it is a separate user action.
 export const lookSchema={type:'object',additionalProperties:false,required:['color','scale','seed','prop','old'],properties:{color:{type:'string'},scale:{type:'number'},seed:{type:'integer'},prop:{type:'string',enum:['none','bag']},old:{type:'boolean'}}};
 export function referenceDesignInput(project,key,instruction=''){
- const ref=referencesOf(project).find(r=>r.key===key&&r.type==='character');
- if(!ref)throw fault(400,'Choose a storyboard character');
+ const ref=referencesOf(project).find(r=>r.key===key&&(r.type==='character'||r.model));
+ if(!ref)throw fault(400,'Choose a storyboard character or object');
+ if(ref.model){const schema={type:'object',additionalProperties:false,required:['shapes'],properties:{shapes:shapesSchema}};return {ref,prompt:'Redraw one object or setting of an animated story as flat three.js shapes. '+shapeRules+' Story: '+JSON.stringify({title:project.title,premise:project.premise})+'. Object: '+ref.name+'. Current shapes: '+JSON.stringify(ref.look.shapes)+'. User request: '+instruction.slice(0,1000)+'. Return JSON matching '+JSON.stringify(schema)}}
  return {ref,prompt:'Design the look of one stickman character for visual continuity. color is a #rrggbb shirt color, scale 0.5 to 1.35, seed 0 to 999 varies the face, prop is none or bag, old is true for an older character. Story: '+JSON.stringify({title:project.title,premise:project.premise})+'. Current look: '+JSON.stringify(ref.look)+'. User request: '+instruction.slice(0,1000)+'. Return JSON matching '+JSON.stringify(lookSchema)};
 }
-export function normalizeLook(raw){
+export function normalizeLook(raw,kind){
  if(typeof raw==='string')try{raw=JSON.parse(raw)}catch{throw Error('Design was not valid JSON')}
+ if(kind==='model'){const [model]=cleanModels([{id:'design',shapes:raw?.shapes}]);if(!model)throw Error('Design has no drawable shapes');return {shapes:model.shapes}}
  if(!/^#[0-9a-f]{6}$/i.test(raw?.color)||!(raw.scale>=.5&&raw.scale<=1.35)||!(Number.isInteger(raw.seed)&&raw.seed>=0&&raw.seed<=999)||!['none','bag'].includes(raw.prop)||typeof raw.old!=='boolean')throw Error('Design is outside the supported character options');
  return {color:raw.color,scale:raw.scale,seed:raw.seed,prop:raw.prop,old:raw.old};
 }

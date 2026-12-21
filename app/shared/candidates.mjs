@@ -20,9 +20,9 @@ const either=(v,list)=>list.includes(v)?v:list[0];
 const tidyActor=a=>a&&typeof a==='object'?{...a,x:clamp(a.x,-12,12,0),scale:clamp(a.scale,.5,1.35,1),seed:Math.round(clamp(a.seed,0,999,1)),prop:either(a.prop,['none','bag']),color:/^#[0-9a-f]{6}$/i.test(a.color)?a.color:undefined}:a;
 const tidyAction=a=>a&&typeof a==='object'?{...a,intensity:clamp(a.intensity,0,1,1)}:a;
 const each=(v,fn)=>Array.isArray(v)?v.map(fn):v;
-function completeScene(raw,old,id){
+function completeScene(raw,old,id,props=old?.props){
  if(!raw||typeof raw!=='object')throw Error('Invalid scene candidate');
- return {...fields(raw,['title','duration','environment','caption']),effect:either(raw.effect,effects),camera:either(raw.camera,cameras),actors:each(raw.actors,tidyActor),actions:each(raw.actions,tidyAction),id,approved:false,music:old?.music??null,cues:reconcileCues(speakerIds(raw.cues,raw.actors),old?.cues)};
+ return {...fields(raw,['title','duration','environment','caption']),effect:either(raw.effect,effects),camera:either(raw.camera,cameras),actors:each(raw.actors,tidyActor),actions:each(raw.actions,tidyAction),id,props,approved:false,music:old?.music??null,cues:reconcileCues(speakerIds(raw.cues,raw.actors),old?.cues)};
 }
 export function makeCandidate(process,project,raw,sceneId){
  if(!raw||typeof raw!=='object'||!Array.isArray(raw.scenes))throw Error('Provider result is not a scene plan');
@@ -47,14 +47,15 @@ export function makeCandidate(process,project,raw,sceneId){
  if(process!=='creative-plan')throw Error('Choose a scene for this process');
  // Require stable identifiers. If a newly planned scene has no ID, assign a unique deterministic one.
  const reserved=new Set(project.scenes.map(s=>s.id)),seen=new Set();
- const scenes=raw.scenes.map((s,i)=>{let id=s?.id;if(!id){let n=i+1;while(reserved.has('scene-'+n)||seen.has('scene-'+n))n++;id='scene-'+n}if(seen.has(id))throw Error('Duplicate scene candidate ID');seen.add(id);return completeScene(s,project.scenes.find(old=>old.id===id),id)});
- return validateProject({...project,...fields(raw,['title','premise','script']),approved:false,scenes});
+ const scenes=raw.scenes.map((s,i)=>{let id=s?.id;if(!id){let n=i+1;while(reserved.has('scene-'+n)||seen.has('scene-'+n))n++;id='scene-'+n}if(seen.has(id))throw Error('Duplicate scene candidate ID');seen.add(id);return completeScene(s,project.scenes.find(old=>old.id===id),id,s?.props)});
+ return validateProject({...project,...fields(raw,['title','premise','script']),approved:false,models:raw.models??project.models,scenes});
 }
-const groups=[['layout',['title','duration','environment','effect','camera']],['cast',['actors']],['motion',['actions']],['audio',['cues','music']],['caption',['caption']]];
+const groups=[['layout',['title','duration','environment','effect','camera','props']],['cast',['actors']],['motion',['actions']],['audio',['cues','music']],['caption',['caption']]];
 export function candidateChanges(current,proposed){
  const changes=[],add=(id,label,old,next,sceneId=null)=>{if(!eq(old,next))changes.push({id,label,before:old,after:next,sceneId})};
  add('story','Story / script',fields(current,['title','premise','script']),fields(proposed,['title','premise','script']));
  add('research','Initial story research and visual direction',current.initialResearch??null,proposed.initialResearch??null);
+ add('models','Objects & settings drawn in three.js',current.models??[],proposed.models??[]);
  if(!eq(current.scenes.map(s=>s.id),proposed.scenes.map(s=>s.id))){
   add('structure','Scene structure, order and content',current.scenes.map(s=>({...s,approved:false})),proposed.scenes.map(s=>({...s,approved:false})));return changes;
  }
@@ -67,6 +68,7 @@ export function applyCandidateChanges(current,proposed,selected){
  let p=copy(current);for(const c of changes.filter(x=>selected.includes(x.id))){
   if(c.id==='structure')p.scenes=copy(c.after);
   else if(c.id==='story')Object.assign(p,copy(c.after));
+  else if(c.id==='models')p.models=copy(c.after);
   else if(c.id==='research'){if(c.after)p.initialResearch=copy(c.after);else delete p.initialResearch;}
   else p.scenes=p.scenes.map(s=>s.id===c.sceneId?{...s,...copy(c.after),approved:false}:s);
  }

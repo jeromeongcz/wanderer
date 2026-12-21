@@ -8,6 +8,7 @@ const groups=[['character','Characters'],['environment','Environments'],['object
 function sheet(project,ref,look){
  const scene={...blankScene('reference',ref.name,2),actions:[],cues:[],caption:''},actor=fields=>({...makeActor(),x:0,...fields});
  if(ref.type==='character')Object.assign(scene,{environment:'room',actors:[actor({...look,id:ref.id})]});
+ else if(ref.model){Object.assign(scene,{environment:'room',actors:[],props:[{model:ref.model,x:0,y:0,scale:1,front:false}]});if(look.shapes)project={...project,models:project.models.map(m=>m.id===ref.model?{...m,shapes:look.shapes}:m)}}
  else if(ref.type==='object')Object.assign(scene,{environment:'room',actors:[actor({prop:ref.id})]});
  else if(ref.type==='effect')Object.assign(scene,{environment:project.storyboard.scenes.find(s=>s.effect===ref.id).environment,effect:ref.id,actors:[]});
  else Object.assign(scene,{environment:ref.id,actors:[]});
@@ -16,17 +17,18 @@ function sheet(project,ref,look){
 function Detail({project,reference:ref,assets,busy,job,onApprove,onDesign}){
  const [look,setLook]=useState(ref.look),[instruction,setInstruction]=useState('');
  const set=fields=>setLook(old=>({...old,...fields}));
- const character=ref.type==='character',running=['queued','running','paused'].includes(job?.state),changed=JSON.stringify(look)!==JSON.stringify(ref.look);
+ const character=ref.type==='character',designable=character||!!ref.model,running=['queued','running','paused'].includes(job?.state),changed=JSON.stringify(look)!==JSON.stringify(ref.look);
  return <section className="panel section-stack">
   <div className="line wrap"><h3>{ref.name}</h3><span className={'tag '+(isApproved(project,ref)?'good':'')}>{isApproved(project,ref)?'Approved':'Needs approval'}</span></div>
   <div style={{width:'100%',maxWidth:project.format==='9:16'?220:480}}><Preview project={sheet(project,ref,look)} assets={assets}/></div>
-  {character&&<><div className="storyboard-facts">
+  {character&&<div className="storyboard-facts">
     <label><small>Shirt color</small><input type="color" value={look.color} onChange={e=>set({color:e.target.value})}/></label>
     <label><small>Size</small><input type="number" min="0.5" max="1.35" step="0.05" value={look.scale} onChange={e=>set({scale:Number(e.target.value)})}/></label>
     <label><small>Face variation</small><input type="number" min="0" max="999" value={look.seed} onChange={e=>set({seed:Number(e.target.value)})}/></label>
     <label><small>Object</small><select value={look.prop} onChange={e=>set({prop:e.target.value})}><option value="none">None</option><option value="bag">Bag</option></select></label>
     <label><small>Older</small><input type="checkbox" checked={look.old} onChange={e=>set({old:e.target.checked})}/></label>
-   </div>
+   </div>}
+  {designable&&<>
    <div className="storyboard-regen-row">
     <input aria-label="Design instruction" placeholder="Describe the look for AI, e.g. warm red shirt, small and young" value={instruction} onChange={e=>setInstruction(e.target.value)}/>
     <button disabled={busy||running} onClick={()=>onDesign(ref.key,instruction)}><Icon name="spark"/> Design with AI</button>
@@ -35,7 +37,7 @@ function Detail({project,reference:ref,assets,busy,job,onApprove,onDesign}){
    </div>
    {job&&['failed','cancelled','interrupted','limit'].includes(job.state)&&<small>{job.detail}</small>}
   </>}
-  <div className="line wrap"><button className="primary" disabled={busy||isApproved(project,ref)&&!changed} onClick={()=>onApprove('ref:'+ref.key,character?look:undefined)}>Approve reference</button>{changed&&<small>Approving applies this look to every scene with {ref.name}.</small>}</div>
+  <div className="line wrap"><button className="primary" disabled={busy||isApproved(project,ref)&&!changed} onClick={()=>onApprove('ref:'+ref.key,designable?look:undefined)}>Approve reference</button>{changed&&<small>Approving applies this design to every scene with {ref.name}.</small>}</div>
  </section>;
 }
 export function References({project,assets,busy,jobs=[],onApprove,onDesign,onStoryboard,onContinue}){

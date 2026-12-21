@@ -9,6 +9,9 @@ import {VariantEnvironment,VariantPerson,PaperGrain} from '../engine/art-variant
 import {artStyleOf} from '../app/shared/art-styles.mjs';
 import {actorPose,ease,mix} from '../engine/motion.mjs';
 import {cameraPose} from '../engine/camera.mjs';
+import {Props} from '../engine/models.jsx';
+import {ArtworkTreatmentContext} from '../engine/art.jsx';
+import {artTreatment} from '../engine/art-treatment.mjs';
 import {sceneAt,frameRange} from '../app/shared/domain.mjs';
 
 function Room(){
@@ -20,7 +23,7 @@ function Camera({scene,poses,t}){const {camera}=useThree(),{width,height}=useVid
  const {x,y,zoom}=cameraPose(scene,t,width,height);
  camera.position.set(x,y,12);camera.lookAt(x,y,0);camera.zoom=zoom;camera.updateProjectionMatrix();
  },[camera,scene,poses,t,width,height]);return null}
-function Stage({scene,t,style}){const bold=style==='bold-line',variant=variantStyleIds.includes(style);const poses=scene.actors.map(a=>actorPose(a,scene,t)),Person=bold?Bold.StickPerson:StickPerson,settings=bold?{room:Bold.Room,forest:Bold.Forest,school:Bold.School,village:Bold.Village}:{room:Room,forest:Forest,school:School,village:Village},Environment=settings[scene.environment]||settings.village;return <>{variant?<VariantEnvironment style={style} scene={scene}/>:<Environment effect={scene.effect}/>}<Camera scene={scene} poses={poses} t={t}/>{poses.map((p,i)=>variant?<VariantPerson key={p.actor.id} style={style} poseState={p} z={.7+i*.04}/>:<Person key={p.actor.id} poseState={p} z={.7+i*.04}/>)}</>}
+function Stage({scene,t,style,models}){const bold=style==='bold-line',variant=variantStyleIds.includes(style);const poses=scene.actors.map(a=>actorPose(a,scene,t)),Person=bold?Bold.StickPerson:StickPerson,settings=bold?{room:Bold.Room,forest:Bold.Forest,school:Bold.School,village:Bold.Village}:{room:Room,forest:Forest,school:School,village:Village},Environment=settings[scene.environment]||settings.village;return <>{variant?<VariantEnvironment style={style} scene={scene}/>:<Environment effect={scene.effect}/>}<Camera scene={scene} poses={poses} t={t}/><ArtworkTreatmentContext.Provider value={artTreatment(style,'environment')}><Props models={models} props={scene.props}/></ArtworkTreatmentContext.Provider>{poses.map((p,i)=>variant?<VariantPerson key={p.actor.id} style={style} poseState={p} z={.7+i*.04}/>:<Person key={p.actor.id} poseState={p} z={.7+i*.04}/>)}</>}
 const drops=Array.from({length:65},(_,i)=>({x:(i*73.83)%100,y:(i*41.73)%100,len:20+(i*19)%45,op:.12+(i%4)*.045}));
 function Weather({kind,t,bold,mono=false}){
  if(kind==='none')return null;
@@ -42,7 +45,7 @@ export function Film({project,mediaUrls={},silent=false,render=false}){
   offset+=s.duration;
  }
  return <AbsoluteFill style={{background:'#b3c7c8',fontFamily:'Arial,sans-serif'}}>
-  <ThreeCanvas width={width} height={height} orthographic camera={{position:[0,2,12],near:.1,far:50,zoom:width/5.8}} gl={{antialias:true,alpha:false,preserveDrawingBuffer:true}}><Stage scene={scene} t={local} style={style}/></ThreeCanvas>
+  <ThreeCanvas width={width} height={height} orthographic camera={{position:[0,2,12],near:.1,far:50,zoom:width/5.8}} gl={{antialias:true,alpha:false,preserveDrawingBuffer:true}}><Stage scene={scene} t={local} style={style} models={project.models}/></ThreeCanvas>
   <Weather kind={scene.effect} t={local} bold={bold} mono={style==='monochrome'}/>
   {style==='hand-drawn'&&<PaperGrain/>}
   <AbsoluteFill style={{pointerEvents:'none',background:style==='monochrome'?'linear-gradient(180deg,rgba(25,25,25,.10),transparent 25%,transparent 68%,rgba(15,15,15,.24))':'linear-gradient(180deg,rgba(32,51,59,.08),transparent 25%,transparent 68%,rgba(20,37,44,.20))'}}/>

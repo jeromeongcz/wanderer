@@ -143,3 +143,7 @@
 - New stage after Storyboard: one reference per character, environment, object and effect in the approved storyboard. Scene Production, scene generation and scene approval need all of them approved, and a scene that drifts from them cannot be approved.
 - Character looks can be edited or suggested by AI (Scene Direction route). Environments, objects and effects are the engine's built-in ones; no new artwork is generated.
 - Tests: 45 pass. Chrome check: production blocked, five sample references approved, production opened. Design with AI has not been run against a provider.
+
+## Three.js models (2026-12-21)
+
+The creative plan can now define objects and settings as flat shape data (`project.models`, placed by `scene.props`), drawn with three.js. They appear in References, where Design with AI can redraw them. Models are static and cannot be held. Checked with rendered stills of a hand-written pier and lamp; no real AI generation or browser check of the References screen yet.
