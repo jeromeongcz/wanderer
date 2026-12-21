@@ -37,6 +37,8 @@ export const sampleProject=()=>{
   cues:[{id:'narr1',speaker:'narrator',text:'Umuwi si Nico sa gitna ng ulan.',start:0,duration:3.48,assetId:null,volume:1},{id:'narr2',speaker:'narrator',text:'Kumaway siya kay Tatay.',start:3.48,duration:2.12,assetId:null,volume:1},{id:'dlg1',speaker:'nico',text:'Tay, nandito na po ako!',start:5.63,duration:1.22,assetId:null,volume:1},{id:'dlg2',speaker:'father',text:'Halika, anak.',start:6.96,duration:1.24,assetId:null,volume:1}],music:{assetId:'builtin',volume:.66}}];return p;
 };
 const channel=k=>['walk','run','sit','stand','turn'].includes(k)?'lower':['wave','point','shrug'].includes(k)?'upper':['smile','sad','fear'].includes(k)?'expression':k;
+// Every rule validateProject enforces on actions, for AI prompts.
+export const motionRules='Motion rules, per character: a stand needs an earlier sit, and a sit cannot follow another sit without a stand; stand before walking or running; no overlapping actions on one body channel (walk/run/sit/stand/turn; wave/point/shrug; smile/sad/fear); each walk or run needs a targetX different from the current position, at most 1.65*duration*scale away for walk and 3.4*duration*scale for run; minimum seconds '+Object.entries(minimumMotion).map(([k,v])=>k+' '+v).join(', ')+'.';
 export function validateProject(input){
  obj(input,'project');
  const scenes=unique(arr(input.scenes,'scenes',60).map((s)=>{
@@ -44,13 +46,14 @@ export function validateProject(input){
    id:id(a.id,'actor'),name:str(a.name,'actor name',80),x:num(a.x,'actor x',-12,12),old:a.old===true,color:hex(a.color),scale:num(a.scale??1,'actor scale',.5,1.35),face:a.face===-1?-1:1,seed:num(a.seed??1,'seed',0,999),prop:enumOf(a.prop??'none',['none','bag'],'prop')
   })}),'actor');
   const actorIds=new Set(actors.map(a=>a.id));
+  const where=(subject,at)=>' (scene "'+s.title+'", '+actors.find(a=>a.id===subject).name+', at '+at+'s)';
   const actions=unique(arr(s.actions,'actions',160).map(a=>{
    obj(a,'action');const kind=enumOf(a.kind,motions,'motion'),start=num(a.start,'action start',0,duration),dur=num(a.duration,'action duration',minimumMotion[kind]??.05,duration);
    if(start+dur>duration+.00001)die('Action '+a.id+' exceeds scene duration');if(!actorIds.has(a.subject))die('Action subject is missing');
    return {id:id(a.id,'action'),subject:a.subject,kind,start,duration:dur,intensity:num(a.intensity??1,'action intensity',0,1),direction:a.direction==='left'?'left':'right',...(['walk','run'].includes(kind)?{targetX:num(a.targetX,'target position',-12,12)}:{})};
   }),'action');
-  for(let i=0;i<actions.length;i++)for(let j=i+1;j<actions.length;j++){const a=actions[i],b=actions[j];if(a.subject===b.subject&&channel(a.kind)===channel(b.kind)&&a.start<b.start+b.duration-1e-6&&b.start<a.start+a.duration-1e-6)die('Overlapping '+channel(a.kind)+' actions: '+a.id+' and '+b.id);}
-  for(const a of actors){let x=a.x,sat=false;for(const m of actions.filter(r=>r.subject===a.id).sort((r,b)=>r.start-b.start)){if(m.kind==='sit'){if(sat)die('Already sitting: '+a.name);sat=true}if(m.kind==='stand'){if(!sat)die('Sit before standing '+a.name);sat=false}if(['walk','run'].includes(m.kind)){if(sat)die('Stand before moving '+a.name);if(Math.abs(m.targetX-x)<.06*a.scale)die('Movement needs a destination different from its start');if(Math.abs(m.targetX-x)>m.duration*(m.kind==='run'?3.4:1.65)*a.scale+.03)die('Movement too fast for '+a.name+'; lengthen or shorten stride distance');x=m.targetX;}}}
+  for(let i=0;i<actions.length;i++)for(let j=i+1;j<actions.length;j++){const a=actions[i],b=actions[j];if(a.subject===b.subject&&channel(a.kind)===channel(b.kind)&&a.start<b.start+b.duration-1e-6&&b.start<a.start+a.duration-1e-6)die('Overlapping '+channel(a.kind)+' actions: '+a.id+' and '+b.id+where(b.subject,b.start));}
+  for(const a of actors){let x=a.x,sat=false;for(const m of actions.filter(r=>r.subject===a.id).sort((r,b)=>r.start-b.start)){if(m.kind==='sit'){if(sat)die('Already sitting: '+a.name+where(a.id,m.start));sat=true}if(m.kind==='stand'){if(!sat)die('Sit before standing '+a.name+where(a.id,m.start));sat=false}if(['walk','run'].includes(m.kind)){if(sat)die('Stand before moving '+a.name+where(a.id,m.start));if(Math.abs(m.targetX-x)<.06*a.scale)die('Movement needs a destination different from its start'+where(a.id,m.start));if(Math.abs(m.targetX-x)>m.duration*(m.kind==='run'?3.4:1.65)*a.scale+.03)die('Movement too fast for '+a.name+'; lengthen or shorten stride distance'+where(a.id,m.start));x=m.targetX;}}}
   const cues=unique(arr(s.cues??[],'cues',100).map(c=>{
    obj(c,'speech cue');if(c.speaker!=='narrator'&&!actorIds.has(c.speaker))die('Unknown speaker');
    const st=num(c.start,'cue start',0,duration),d=num(c.duration,'cue duration',.05,duration);if(st+d>duration+.00001)die('Speech cue exceeds scene duration');

@@ -1,3 +1,4 @@
+import {sampleProject,validateProject} from '../app/shared/domain.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {creativePrompt} from '../app/server/discovery.mjs';
@@ -15,4 +16,10 @@ test('whole-plan prompt is built from the user inputs and does not send the old 
 
 test('script refinement still receives the script it refines', ()=>{
   assert.equal(JSON.parse(inputOf(creativePrompt(project,'script-refinement',''))).script,'OLD SCRIPT');
+});
+
+test('prompt states the motion rules and errors say where they broke',()=>{
+ assert.match(creativePrompt(sampleProject()),/stand needs an earlier sit/);
+ const p=sampleProject();p.scenes[0].actions=[{id:'stand',subject:'nico',kind:'stand',start:2,duration:1}];
+ assert.throws(()=>validateProject(p),/Sit before standing Nico \(scene "Coming home", Nico, at 2s\)/);
 });

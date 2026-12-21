@@ -1,6 +1,6 @@
 import {planSchema} from './discovery.mjs';
 import {artStyleInfo,artStyleOf} from '../shared/art-styles.mjs';
-import {validateProject,makeProject,durationOf,readiness,motions,environments,effects,cameras} from '../shared/domain.mjs';
+import {motionRules,validateProject,makeProject,durationOf,readiness,motions,environments,effects,cameras} from '../shared/domain.mjs';
 import {planningDuration,planningModes,planningStoryTypes,safeSource,normalizeInitialResearch} from '../shared/planning.mjs';
 import {makeCandidate} from '../shared/candidates.mjs';
 import {fault} from './store.mjs';
@@ -28,7 +28,7 @@ export function initialPlanInput(project,mode,targetDuration){
  'Return research summary, story type, visual direction and up to 8 concise findings plus the complete story script and scenes, in the chosen language ('+project.language+'). Preserve the user title and premise. The art style is '+preset.label+': '+preset.prompt,
  'The storyboard must be directly renderable using the existing 2D stickman engine, not a list of imaginary assets. Define consistent original character IDs and appearance in every scene: name, old=true/false (older/younger look), hex shirt color, scale .5–1.35, seed 0–999, prop none/bag, face -1/1, x position. For a recurring character preserve ID, name, age, color, scale, seed and prop; vary position/facing only. Distinguish characters with these supported visual fields. Avoid overlapping large heads and silhouettes; give actors generous spacing (about 2.7 world units for scale 1).',
  'Only supported environments: '+environments.join(', ')+'. Only effects: '+effects.join(', ')+'. Cameras: '+cameras.join(', ')+'. State how the selected preset locations represent the story; do not promise custom generated backgrounds or unsupported looks. Include a hook, development and payoff, with an economical sequence of 2–8 scenes depending on target duration. Sum scene durations to exactly '+targetDuration+' seconds; each scene 1–120s. Use accurate absolute seconds within a scene.',
- 'Use only motion presets '+motions.join(', ')+'. Keep movement natural and purposeful: planted feet, walking distance <=1.65*duration*scale, running <=3.4*duration*scale, nonzero destination, no overlapping body-channel actions, sit before stand, stand before moving. Use direction left/right, intensity 0–1. All actions and speech cues must end within their scenes. Include at least one actionable motion and actual spoken narration/dialogue; use narrator or existing cast IDs as speaker. Budget no more than 3.5 words per second, allow pauses, and never overlap speech. Cues are caption/rehearsal only until real voices are attached. Do not invent media assets, images, sound files or code. Give unique IDs per scene, stable recurring actor IDs. Use exact schema.',
+ 'Use only motion presets '+motions.join(', ')+'. Keep movement natural and purposeful: planted feet, walking distance <=1.65*duration*scale, running <=3.4*duration*scale, nonzero destination, no overlapping body-channel actions, sit before stand, stand before moving. '+motionRules+' Use direction left/right, intensity 0–1. All actions and speech cues must end within their scenes. Include at least one actionable motion and actual spoken narration/dialogue; use narrator or existing cast IDs as speaker. Budget no more than 3.5 words per second, allow pauses, and never overlap speech. Cues are caption/rehearsal only until real voices are attached. Do not invent media assets, images, sound files or code. Give unique IDs per scene, stable recurring actor IDs. Use exact schema.',
  'Return only structured JSON. Schema: '+JSON.stringify(initialPlanSchema)
  ].join('\n')};
 }
@@ -69,7 +69,7 @@ export function storyboardSceneInput(project,sceneId,instruction=''){
   'Premise and script (user content): '+JSON.stringify({premise:project.premise,script:project.script}),
   'Approved storyboard scene: '+JSON.stringify(slim(planned)),
   'Current production scene (for continuity): '+JSON.stringify(slim(current)),
-  'Motion presets: '+motions.join(', ')+'. Absolute seconds within the planned scene. All actions and cues within duration; no conflicting channels or overlapping speech. Walking <=1.65*duration*scale; running <=3.4*duration*scale; nonzero destinations. Preserve existing recordings by never changing speech text or speaker. Use only supported environments, effects and cameras. No generated media or code.',
+  'Motion presets: '+motions.join(', ')+'. Absolute seconds within the planned scene. All actions and cues within duration; no conflicting channels or overlapping speech. Walking <=1.65*duration*scale; running <=3.4*duration*scale; nonzero destinations. '+motionRules+' Preserve existing recordings by never changing speech text or speaker. Use only supported environments, effects and cameras. No generated media or code.',
   'Additional direction: '+instruction.slice(0,4000)+'. Return one scene in this schema: '+JSON.stringify(planSchema)].join('\n');
  if(prompt.length>120000)throw fault(400,'Storyboard scope is too large; shorten the script before generation');
  return {prompt,planned};
